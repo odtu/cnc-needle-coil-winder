@@ -1,0 +1,23 @@
+Copyright (c) 2026 the coilWinder project contributors. All rights reserved.
+
+This repository (source code, documentation, CAD models, drawings and example
+programs) is confidential research material of the university research group
+that maintains it.
+
+Permission is granted to members of that research group, and to collaborators
+the group explicitly authorises, to use, copy and modify this material for
+research and teaching within the group.
+
+No other rights are granted. In particular, the material may not be published,
+redistributed, sublicensed or used commercially without written permission from
+the research group.
+
+Ownership of results produced with this material may also be governed by the
+university's intellectual-property policy. Check that policy before any
+publication, release or change of licence.
+
+THE MATERIAL IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE USE OF THE MATERIAL,
+INCLUDING ANY USE OF THE WINDING APPARATUS OR THE G-CODE IT GENERATES ON A
+MACHINE TOOL.

@@ -1,0 +1,8 @@
+# Pitch schedule: value i = centre-to-centre distance from turn i to turn i+1 (mm)
+# N*v repeats v N times. The last value repeats until the coil is finished.
+# Values that would cross a layer reversal are skipped by the layer turning around.
+#
+# Example: 0.35 mm wire on a tooth, tight start, one wider gap for a tap lead, then tight
+8*0.36          # turns 1-9: near-orthocyclic packing
+0.60            # gap between turn 9 and 10 (e.g. room for a centre tap)
+0.36            # all following turns

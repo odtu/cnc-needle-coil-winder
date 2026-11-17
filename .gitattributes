@@ -1,2 +1,14 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Mach4 programs and reports keep the CRLF line endings the generator writes
+*.tap -text
+*.csv -text
+
+# Binary / CAD
+*.png binary
+*.jpg binary
+*.f3d binary
+*.f3z binary
+*.step -text -diff
+*.stp  -text -diff

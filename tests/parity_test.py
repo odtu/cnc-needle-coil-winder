@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""
+parity_test.py - check that coil_gcode.py and coil_gcode.cpp produce identical output.
+
+    python tests/parity_test.py                 # builds the C++ version with g++ (or cl)
+    python tests/parity_test.py --cpp PATH      # use an already-built binary
+
+For every configuration below, both generators are run and their G-code, turn report and
+console output are compared byte for byte. Exit code 0 = all identical.
+"""
+import argparse, os, shutil, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+GEN = os.path.join(HERE, "..", "generator")
+PY = os.path.join(GEN, "coil_gcode.py")
+CPP_SRC = os.path.join(GEN, "coil_gcode.cpp")
+SCHED = os.path.join(GEN, "spacing_example.txt")
+
+CONFIGS = [
+    ["axial"],
+    ["axial", "--lay", "helical"],
+    ["axial", "--shape", "round", "--diameter", "8", "--height", "4", "--wire", "0.2", "--turns", "80",
+     "--needle-d", "0.8", "--path-mode", "exact", "--tool", "4", "--reach", "20", "--pitch", "0.21", "--lead", "0.03"],
+    ["axial", "--shape", "rect", "--w-inner", "6", "--length", "10", "--corner-r", "1", "--height", "3", "--wire", "0.15",
+     "--turns", "120", "--needle-d", "0.6", "--direction", "cw", "--pitch-file", SCHED, "--layer-pitch", "0.13", "--step-zone", "0.05"],
+    ["axial", "--pitch", "3*0.5,0.8,0.5", "--height", "4", "--turns", "20", "--pause-every", "5", "--clearance", "0.3"],
+    ["axial", "--step-zone", "1", "--seg-per-90", "16", "--pitch", "0.45"],
+    ["radial"],
+    ["radial", "--slots", "12", "--tooth-w", "4", "--stack", "10", "--r-start", "15", "--r-end", "22", "--wire", "0.35",
+     "--turns", "30", "--needle-d", "1.0", "--separate-coils", "--teeth", "1,2,3", "--tool", "2", "--reach", "30", "--lead", "0.1"],
+    ["radial", "--slots", "12", "--tooth-w", "4", "--stack", "10", "--r-start", "15", "--r-end", "22", "--wire", "0.35",
+     "--turns", "60", "--needle-d", "1.0", "--pause-between", "--path-mode", "blend", "--pitch-file", SCHED, "--pause-every", "7"],
+    ["radial", "--slots", "9", "--tooth-w", "3", "--stack", "8", "--r-start", "20", "--r-end", "13", "--wire", "0.25",
+     "--turns", "50", "--needle-d", "0.8", "--gap", "0.15", "--layer-pitch", "0.22", "--pitch", "10*0.26,0.3"],
+    ["radial", "--slots", "12", "--tooth-w", "2.5", "--stack", "4", "--r-start", "7", "--r-end", "11", "--wire", "0.15",
+     "--turns", "70", "--needle-d", "0.5", "--gap", "0.1", "--pitch", "0.14"],
+    ["radial", "--slots", "18", "--tooth-w", "3", "--stack", "6", "--r-start", "28", "--r-end", "21", "--wire", "0.3",
+     "--turns", "40", "--needle-d", "0.8", "--teeth", "1,4,7,10,13,16", "--pattern", "+,-"],
+]
+
+def build_cpp(tmp):
+    exe = os.path.join(tmp, "coil_gcode.exe" if os.name == "nt" else "coil_gcode")
+    if shutil.which("g++"):
+        cmd = ["g++", "-O2", "-std=c++17", "-o", exe, CPP_SRC]
+    elif shutil.which("cl"):
+        cmd = ["cl", "/O2", "/std:c++17", "/EHsc", f"/Fe:{exe}", f"/Fo:{tmp}{os.sep}", CPP_SRC]
+    else:
+        sys.exit("No C++ compiler found (g++ or cl). Build it yourself and pass --cpp PATH.")
+    subprocess.run(cmd, check=True)
+    return exe
+
+def run(cmd, out, rep):
+    r = subprocess.run(cmd + ["-o", out, "--report", rep], capture_output=True, text=True)
+    text = (r.stdout + r.stderr).replace(out, "<out>").replace(rep, "<rep>")
+    data = open(out, "rb").read() if os.path.exists(out) else b""
+    report = open(rep, "rb").read() if os.path.exists(rep) else b""
+    return data, report, text
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cpp", help="path to a built coil_gcode binary")
+    a = ap.parse_args()
+    tmp = tempfile.mkdtemp(prefix="coil_parity_")
+    exe = a.cpp or build_cpp(tmp)
+    fails = 0
+    for i, cfg in enumerate(CONFIGS):
+        p = run([sys.executable, PY] + cfg, os.path.join(tmp, f"py{i}.tap"), os.path.join(tmp, f"py{i}.csv"))
+        c = run([exe] + cfg, os.path.join(tmp, f"cpp{i}.tap"), os.path.join(tmp, f"cpp{i}.csv"))
+        same = p == c
+        fails += not same
+        lines = p[0].count(b"\n")
+        print(f"{'MATCH' if same else 'DIFF '}  {lines:5d} lines  {' '.join(os.path.basename(x) for x in cfg)}")
+    shutil.rmtree(tmp, ignore_errors=True)
+    print(f"\n{len(CONFIGS) - fails}/{len(CONFIGS)} configurations identical")
+    sys.exit(1 if fails else 0)
+
+if __name__ == "__main__":
+    main()

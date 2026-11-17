@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+
+# C++ build outputs
+coil_gcode
+coil_gcode.exe
+*.o
+*.obj
+*.pdb
+*.ilk
+build/
+
+# Scratch output from running the generator locally
+output/
+*.tmp
+coil.tap

@@ -29,12 +29,17 @@ TURN SPACING (the distance between windings)
 import argparse, math, sys
 
 # ----------------------------------------------------------------- helpers
+def toCamel(name):
+    """argparse dest (snake_case, from the --kebab-case flag) -> camelCase attribute."""
+    head, *rest = name.split("_")
+    return head + "".join(w[:1].upper() + w[1:] for w in rest)
+
 def f3(v):
     v = math.copysign(math.floor(abs(v) * 1e6 + 0.5), v) / 1e6   # same rounding as the C++ twin
     s = f"{v:.3f}".rstrip("0").rstrip(".")
     return "0" if s in ("-0", "") else s
 
-def parse_schedule(text):
+def parseSchedule(text):
     """'10*0.40, 0.5 \\n 3*0.45  # comment' -> [0.40]*10 + [0.5] + [0.45]*3"""
     vals = []
     for line in text.splitlines():
@@ -52,24 +57,24 @@ def parse_schedule(text):
 class Pitch:
     """Distance from turn k to turn k+1 (k = 0-based turn index within one coil)."""
     def __init__(self, a):
-        if a.pitch_file:
-            with open(a.pitch_file) as fh: self.vals = parse_schedule(fh.read())
-            self.desc = f"schedule from {a.pitch_file} ({len(self.vals)} values)"
+        if a.pitchFile:
+            with open(a.pitchFile) as fh: self.vals = parseSchedule(fh.read())
+            self.desc = f"schedule from {a.pitchFile} ({len(self.vals)} values)"
         elif a.pitch:
-            self.vals = parse_schedule(a.pitch)
+            self.vals = parseSchedule(a.pitch)
             self.desc = f"fixed {f3(self.vals[0])} mm" if len(self.vals) == 1 else f"schedule ({len(self.vals)} values)"
         else:
-            self.vals = [a.wire * a.pitch_factor]
-            self.desc = f"fixed {f3(self.vals[0])} mm (wire x {f3(a.pitch_factor)})"
+            self.vals = [a.wire * a.pitchFactor]
+            self.desc = f"fixed {f3(self.vals[0])} mm (wire x {f3(a.pitchFactor)})"
     def __call__(self, k):
         return self.vals[min(k, len(self.vals) - 1)]
 
-class G:
-    def __init__(self, feed, safe_z, tool=0, exact=False):
-        self.lines, self.feed, self.safe_z, self.last = [], feed, safe_z, None
+class GCode:
+    def __init__(self, feed, safeZ, tool=0, exact=False):
+        self.lines, self.feed, self.safeZ, self.last = [], feed, safeZ, None
         self.tool, self.exact = tool, exact
-        self.path = []          # for previews: list of (x, y, z, is_rapid)
-    def line_no(self): return len(self.lines) + 2       # 1-based file line of the next block
+        self.path = []          # for previews: list of (x, y, z, isRapid)
+    def lineNo(self): return len(self.lines) + 2       # 1-based file line of the next block
     def c(self, txt): self.lines.append(f"({txt})")
     def raw(self, txt): self.lines.append(txt)
     def g0(self, x=None, y=None, z=None):
@@ -81,7 +86,7 @@ class G:
             w += f" F{f3(self.feed)}"; self.last = "feed"
         self.lines.append(w); self._track(x, y, z, False)
     def _track(self, x, y, z, rapid):
-        p = list(self.path[-1][:3]) if self.path else [0.0, 0.0, self.safe_z]
+        p = list(self.path[-1][:3]) if self.path else [0.0, 0.0, self.safeZ]
         for i, v in enumerate((x, y, z)):
             if v is not None: p[i] = v
         self.path.append((p[0], p[1], p[2], rapid))
@@ -94,9 +99,9 @@ class G:
         if self.tool:
             self.raw(f"G43 H{self.tool} (NOZZLE {self.tool} TIP LENGTH OFFSET)")
         self.raw("G61 (EXACT STOP - NEEDLE TRACES SHARP CORNERS)" if self.exact else "G64")
-        self.g0(z=self.safe_z)
+        self.g0(z=self.safeZ)
     def footer(self):
-        self.g0(z=self.safe_z)
+        self.g0(z=self.safeZ)
         self.raw("M5")
         if self.tool: self.raw("G49")
         self.c("WINDING COMPLETE - SECURE WIRE END, THEN CUT")
@@ -106,48 +111,48 @@ class G:
         with open(fn, "w", newline="\r\n") as fh:
             fh.write("%\n" + "\n".join(self.lines) + "\n%\n")
 
-def resolve_clearance(a):
+def resolveClearance(a):
     """Clearance = wire surface -> needle centre. Auto: needle radius + gap."""
     warns = []
     if a.clearance is None:
-        a.clearance = a.needle_d / 2 + a.gap
-    elif a.clearance < a.needle_d / 2 + 0.05:
-        warns.append(f"WARNING clearance {f3(a.clearance)} < needle radius {f3(a.needle_d / 2)} - nozzle will rub the coil")
-    if a.layer_pitch is None: a.layer_pitch = a.wire
+        a.clearance = a.needleD / 2 + a.gap
+    elif a.clearance < a.needleD / 2 + 0.05:
+        warns.append(f"WARNING clearance {f3(a.clearance)} < needle radius {f3(a.needleD / 2)} - nozzle will rub the coil")
+    if a.layerPitch is None: a.layerPitch = a.wire
     return warns
 
-def pitch_warns(pitch, wire):
+def pitchWarns(pitch, wire):
     if min(pitch.vals) < wire * 0.999:
         return [f"WARNING smallest pitch {f3(min(pitch.vals))} < wire {f3(wire)} - turns will ride on each other"]
     return []
 
-def reach_check(reach, lowest_tip_z, obstacle_top_z):
+def reachCheck(reach, lowestTipZ, obstacleTopZ):
     """Nozzle holder (arm) bottom = tip Z + reach. It must stay above the work."""
     if reach <= 0: return []
-    arm = lowest_tip_z + reach
-    if arm < obstacle_top_z + 2.0:
-        return [f"WARNING holder arm reaches Z {f3(arm)} but work top is Z {f3(obstacle_top_z)} - need longer nozzle reach"]
-    return [f"Holder arm lowest Z {f3(arm)} clears work top Z {f3(obstacle_top_z)}"]
+    arm = lowestTipZ + reach
+    if arm < obstacleTopZ + 2.0:
+        return [f"WARNING holder arm reaches Z {f3(arm)} but work top is Z {f3(obstacleTopZ)} - need longer nozzle reach"]
+    return [f"Holder arm lowest Z {f3(arm)} clears work top Z {f3(obstacleTopZ)}"]
 
-def write_report(fn, rows):
+def writeReport(fn, rows):
     with open(fn, "w", newline="\r\n") as fh:
         fh.write("tooth,turn,layer,position_mm,pitch_to_next_mm,gcode_line\n")
         for r in rows:
             fh.write(",".join(r) + "\n")
 
-def report_rows(tooth, turns, lines):
+def reportRows(tooth, turns, lines):
     rows = []
     for j, (L, pos, d) in enumerate(turns):
         nxt = f3(abs(turns[j + 1][1] - pos)) if j + 1 < len(turns) and turns[j + 1][0] == L else ""
         rows.append([str(tooth), str(j + 1), str(L + 1), f3(pos), nxt, str(lines[j])])
     return rows
 
-def pause_check(g, a, j, n):
-    if a.pause_every > 0 and (j + 1) % a.pause_every == 0 and j + 1 < n:
+def pauseCheck(g, a, j, n):
+    if a.pauseEvery > 0 and (j + 1) % a.pauseEvery == 0 and j + 1 < n:
         g.c(f"{j + 1} TURNS DONE - INSPECT / MEASURE PITCH, THEN CYCLE START"); g.raw("M0")
 
 # ------------------------------------------------------ 2D outline geometry
-def line_offset_poly(poly, d):
+def lineOffsetPoly(poly, d):
     """Offset a convex CCW polygon by d (negative = inward) by shifting edge lines."""
     n, out = len(poly), []
     lines = []
@@ -163,26 +168,26 @@ def line_offset_poly(poly, d):
         out.append((p[0] + r[0] * t, p[1] + r[1] * t))
     return out
 
-def rounded_outline(core, R, seg_per_90):
+def roundedOutline(core, R, segPer90):
     """Minkowski sum of a convex CCW 'core' polygon with a disc of radius R, as points."""
     if len(core) == 1:
-        n = seg_per_90 * 4
+        n = segPer90 * 4
         cx, cy = core[0]
         return [(cx + R * math.cos(2 * math.pi * i / n - math.pi / 2),
                  cy + R * math.sin(2 * math.pi * i / n - math.pi / 2)) for i in range(n)]
     pts, n = [], len(core)
     for i in range(n):
         (ax, ay), (bx, by), (cx, cy) = core[i - 1], core[i], core[(i + 1) % n]
-        a_in = math.atan2(-(bx - ax), (by - ay))      # outward normal angle of incoming edge
-        a_out = math.atan2(-(cx - bx), (cy - by))
-        while a_out < a_in: a_out += 2 * math.pi
-        k = max(1, int(math.ceil((a_out - a_in) / (math.pi / 2) * seg_per_90)))
+        aIn = math.atan2(-(bx - ax), (by - ay))      # outward normal angle of incoming edge
+        aOut = math.atan2(-(cx - bx), (cy - by))
+        while aOut < aIn: aOut += 2 * math.pi
+        k = max(1, int(math.ceil((aOut - aIn) / (math.pi / 2) * segPer90)))
         for j in range(k + 1):
-            a = a_in + (a_out - a_in) * j / k
+            a = aIn + (aOut - aIn) * j / k
             pts.append((bx + R * math.cos(a), by + R * math.sin(a)))
     return pts
 
-def loop_with_zone(pts, zone):
+def loopWithZone(pts, zone):
     """Closed loop as (x, y, s) with s = path fraction 0..1, plus an inserted vertex
     exactly where the crossover zone starts (fraction 1-zone)."""
     n = len(pts)
@@ -192,21 +197,21 @@ def loop_with_zone(pts, zone):
     out, s = [], 0.0
     for i in range(1, n + 1):
         p0, p1 = pts[i - 1], pts[i % n]
-        s_new = s + seg[i - 1] / per
-        if 0.0 < zone < 1.0 and s < s0 < s_new:
-            t = (s0 - s) / (s_new - s)
+        sNew = s + seg[i - 1] / per
+        if 0.0 < zone < 1.0 and s < s0 < sNew:
+            t = (s0 - s) / (sNew - s)
             out.append((p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t, s0))
-        out.append((p1[0], p1[1], 1.0 if i == n else s_new))
-        s = s_new
+        out.append((p1[0], p1[1], 1.0 if i == n else sNew))
+        s = sNew
     return out
 
-def lay_frac(s, lay, zone):
+def layFrac(s, lay, zone):
     if lay == "helical" or zone >= 1.0: return s
     s0 = 1.0 - zone
     return 0.0 if s <= s0 else (s - s0) / zone
 
 # --------------------------------------------------------------- AXIAL FLUX
-def plan_axial(a, pitch):
+def planAxial(a, pitch):
     lo, hi = a.wire / 2, a.height - a.wire / 2
     if hi < lo: sys.exit("Winding window is lower than one wire diameter.")
     turns, k, L = [], 0, 0
@@ -221,45 +226,45 @@ def plan_axial(a, pitch):
         L += 1
     return turns
 
-def gen_axial(a):
+def genAxial(a):
     if a.shape == "trapezoid":
         h = a.length
-        sharp = [(-a.w_inner / 2, -h / 2), (a.w_inner / 2, -h / 2),
-                 (a.w_outer / 2, h / 2), (-a.w_outer / 2, h / 2)]          # CCW
-        core = line_offset_poly(sharp, -a.corner_r)
+        sharp = [(-a.wInner / 2, -h / 2), (a.wInner / 2, -h / 2),
+                 (a.wOuter / 2, h / 2), (-a.wOuter / 2, h / 2)]          # CCW
+        core = lineOffsetPoly(sharp, -a.cornerR)
     elif a.shape == "rect":
-        sharp = [(-a.w_inner / 2, -a.length / 2), (a.w_inner / 2, -a.length / 2),
-                 (a.w_inner / 2, a.length / 2), (-a.w_inner / 2, a.length / 2)]
-        core = line_offset_poly(sharp, -a.corner_r)
+        sharp = [(-a.wInner / 2, -a.length / 2), (a.wInner / 2, -a.length / 2),
+                 (a.wInner / 2, a.length / 2), (-a.wInner / 2, a.length / 2)]
+        core = lineOffsetPoly(sharp, -a.cornerR)
     else:  # round
-        core = [(0.0, 0.0)]; a.corner_r = a.diameter / 2
+        core = [(0.0, 0.0)]; a.cornerR = a.diameter / 2
 
-    warns = resolve_clearance(a)
+    warns = resolveClearance(a)
     pitch = Pitch(a)
-    warns += pitch_warns(pitch, a.wire)
-    turns = plan_axial(a, pitch)
+    warns += pitchWarns(pitch, a.wire)
+    turns = planAxial(a, pitch)
     layers = turns[-1][0] + 1
-    build = (layers - 1) * a.layer_pitch + a.wire
-    warns += reach_check(a.reach, a.wire / 2 - abs(a.lead), a.height + a.flange)
+    build = (layers - 1) * a.layerPitch + a.wire
+    warns += reachCheck(a.reach, a.wire / 2 - abs(a.lead), a.height + a.flange)
     for w in warns: print(w)
-    g = G(a.feed, a.safe_z, a.tool, a.path_mode == "exact")
-    per_layer = [sum(1 for t in turns if t[0] == L) for L in range(layers)]
+    g = GCode(a.feed, a.safeZ, a.tool, a.pathMode == "exact")
+    perLayer = [sum(1 for t in turns if t[0] == L) for L in range(layers)]
     g.header("AXIAL FLUX COIL - NEEDLE WINDING", warns + [
         f"Shape {a.shape}  turns {a.turns}  wire {f3(a.wire)} mm  window {f3(a.height)} mm",
-        f"Pitch {pitch.desc}  layer pitch {f3(a.layer_pitch)}  lay {a.lay}"
-        + (f" (crossover zone {f3(a.step_zone * 100)} % before start point)" if a.lay == "step" else ""),
-        f"{layers} layers: " + " ".join(map(str, per_layer)) + f"  build {f3(build)} mm",
-        f"Needle d {f3(a.needle_d)}  clearance {f3(a.clearance)}  lead {f3(a.lead)}  direction {a.direction.upper()}",
+        f"Pitch {pitch.desc}  layer pitch {f3(a.layerPitch)}  lay {a.lay}"
+        + (f" (crossover zone {f3(a.stepZone * 100)} % before start point)" if a.lay == "step" else ""),
+        f"{layers} layers: " + " ".join(map(str, perLayer)) + f"  build {f3(build)} mm",
+        f"Needle d {f3(a.needleD)}  clearance {f3(a.clearance)}  lead {f3(a.lead)}  direction {a.direction.upper()}",
         "Z0 = BOTTOM OF WINDING WINDOW  XY0 = COIL CENTRE"])
 
     loops = {}
     lines, done = [], 0
     for j, (L, pos, d) in enumerate(turns):
         if L not in loops:
-            off = a.corner_r + L * a.layer_pitch + a.wire + a.clearance
-            pts = rounded_outline(core, off, a.seg_per_90)
+            off = a.cornerR + L * a.layerPitch + a.wire + a.clearance
+            pts = roundedOutline(core, off, a.segPer90)
             if a.direction == "cw": pts = pts[::-1]
-            loops[L] = (pts[0], loop_with_zone(pts, a.step_zone if a.lay == "step" else 0.0))
+            loops[L] = (pts[0], loopWithZone(pts, a.stepZone if a.lay == "step" else 0.0))
         start, loop = loops[L]
         z0 = pos + a.lead * d
         nxt = turns[j + 1] if j + 1 < len(turns) else (L, pos, d)
@@ -272,48 +277,48 @@ def gen_axial(a):
             g.c(f"LAYER {L + 1}  {'UP' if d > 0 else 'DOWN'}")
             g.g1(start[0], start[1], z0)
         if j == 0: g.c(f"LAYER 1  UP")
-        lines.append(g.line_no())
+        lines.append(g.lineNo())
         g.c(f"T{j + 1} Z{f3(pos)}")
         for (x, y, s) in loop:
-            g.g1(x, y, z0 + (z1 - z0) * lay_frac(s, a.lay, a.step_zone))
-        pause_check(g, a, j, len(turns))
+            g.g1(x, y, z0 + (z1 - z0) * layFrac(s, a.lay, a.stepZone))
+        pauseCheck(g, a, j, len(turns))
     g.c(f"TOTAL TURNS {len(turns)}")
     g.footer()
-    return g, report_rows(0, turns, lines)
+    return g, reportRows(0, turns, lines)
 
 # -------------------------------------------------------------- RADIAL FLUX
-def plan_radial(a, pitch, wanted):
+def planRadial(a, pitch, wanted):
     """Stepped layers. Layer L may only occupy radii where the nozzle still fits beside it:
-    tooth/2 + L*layer_pitch + wire + clearance + needle/2 <= r*sin(pi/slots).
+    tooth/2 + L*layerPitch + wire + clearance + needle/2 <= r*sin(pi/slots).
     Returns [(layer, r, direction)] for one tooth."""
-    lo, hi = min(a.r_start, a.r_end), max(a.r_start, a.r_end)
-    rsign = 1 if a.r_end > a.r_start else -1
+    lo, hi = min(a.rStart, a.rEnd), max(a.rStart, a.rEnd)
+    rsign = 1 if a.rEnd > a.rStart else -1
     s = math.sin(math.pi / a.slots)
     turns, k, L = [], 0, 0
     while k < wanted:
-        r_fit = (a.tooth_w / 2 + L * a.layer_pitch + a.wire + a.clearance + a.needle_d / 2) / s
-        lo_L = max(lo, r_fit)
-        if lo_L > hi + 1e-9: break
+        rFit = (a.toothW / 2 + L * a.layerPitch + a.wire + a.clearance + a.needleD / 2) / s
+        loL = max(lo, rFit)
+        if loL > hi + 1e-9: break
         d = rsign if L % 2 == 0 else -rsign
-        pos = lo_L if d > 0 else hi
+        pos = loL if d > 0 else hi
         n = 0
-        while k < wanted and lo_L - 1e-9 <= pos <= hi + 1e-9:
+        while k < wanted and loL - 1e-9 <= pos <= hi + 1e-9:
             turns.append((L, pos, d)); k += 1; n += 1
             pos += d * pitch(k - 1)
         if n == 0: break
         L += 1
     return turns
 
-def gen_radial(a):
+def genRadial(a):
     teeth = [int(t) for t in a.teeth.split(",")] if a.teeth else list(range(1, a.slots + 1))
     pattern = a.pattern.split(",")
-    rsign = 1 if a.r_end > a.r_start else -1
+    rsign = 1 if a.rEnd > a.rStart else -1
 
-    warns = resolve_clearance(a)
+    warns = resolveClearance(a)
     pitch = Pitch(a)
-    warns += pitch_warns(pitch, a.wire)
-    capacity = len(plan_radial(a, pitch, 10 ** 6))
-    turns = plan_radial(a, pitch, a.turns)
+    warns += pitchWarns(pitch, a.wire)
+    capacity = len(planRadial(a, pitch, 10 ** 6))
+    turns = planRadial(a, pitch, a.turns)
     if len(turns) < 1: sys.exit("No turns fit: the nozzle does not fit in the slot beside the tooth.")
     if len(turns) < a.turns:
         warns.append(f"WARNING only {len(turns)} of {a.turns} turns fit beside the nozzle (slot capacity {capacity}). "
@@ -321,21 +326,21 @@ def gen_radial(a):
     else:
         warns.append(f"Slot capacity with this nozzle: {capacity} turns/tooth")
     layers = turns[-1][0] + 1
-    build = (layers - 1) * a.layer_pitch + a.wire
-    if a.r_cross is None: a.r_cross = a.r_start - rsign * 3.0
-    if a.cross_z is None: a.cross_z = build + a.z_gap + 2.0
+    build = (layers - 1) * a.layerPitch + a.wire
+    if a.rCross is None: a.rCross = a.rStart - rsign * 3.0
+    if a.crossZ is None: a.crossZ = build + a.zGap + 2.0
 
     top = 0.0; bot = -a.stack
-    warns += reach_check(a.reach, bot - build - a.z_gap, top + build + a.z_gap + a.endcap)
-    g = G(a.feed, a.safe_z, a.tool, a.path_mode != "blend")
-    per_layer = [sum(1 for t in turns if t[0] == L) for L in range(layers)]
+    warns += reachCheck(a.reach, bot - build - a.zGap, top + build + a.zGap + a.endcap)
+    g = GCode(a.feed, a.safeZ, a.tool, a.pathMode != "blend")
+    perLayer = [sum(1 for t in turns if t[0] == L) for L in range(layers)]
     notes = [f"Slots {a.slots}  teeth {','.join(map(str, teeth))}  turns/tooth {len(turns)}",
-             f"Wire {f3(a.wire)} mm  pitch {pitch.desc}  layer pitch {f3(a.layer_pitch)}",
-             f"{layers} layers: " + " ".join(map(str, per_layer)) + f"  build {f3(build)} mm",
-             f"Tooth width {f3(a.tooth_w)}  stack {f3(a.stack)}  r {f3(a.r_start)} -> {f3(a.r_end)}",
+             f"Wire {f3(a.wire)} mm  pitch {pitch.desc}  layer pitch {f3(a.layerPitch)}",
+             f"{layers} layers: " + " ".join(map(str, perLayer)) + f"  build {f3(build)} mm",
+             f"Tooth width {f3(a.toothW)}  stack {f3(a.stack)}  r {f3(a.rStart)} -> {f3(a.rEnd)}",
              "Z0 = TOP OF STACK. STATOR MUST BE RAISED: NEEDLE PASSES BELOW BOTTOM FACE",
-             f"Lowest needle Z = {f3(bot - build - a.z_gap)}",
-             f"Needle d {f3(a.needle_d)}  side clearance {f3(a.clearance)}  end clearance {f3(a.z_gap)}  lead {f3(a.lead)}"] + warns
+             f"Lowest needle Z = {f3(bot - build - a.zGap)}",
+             f"Needle d {f3(a.needleD)}  side clearance {f3(a.clearance)}  end clearance {f3(a.zGap)}  lead {f3(a.lead)}"] + warns
     if a.endcap <= 0:
         notes.append("NO END CAPS: STACK MUST BE EPOXY/POWDER COATED OR SLOT-LINED, EDGES DEBURRED")
     g.header("RADIAL FLUX STATOR - TOOTH NEEDLE WINDING", notes)
@@ -351,9 +356,9 @@ def gen_radial(a):
         g.c(f"TOOTH {tooth}  angle {f3(math.degrees(theta))}  direction {'+' if sgn > 0 else '-'}")
 
         def geo(L):
-            return (sgn * (a.tooth_w / 2 + L * a.layer_pitch + a.wire + a.clearance),
-                    top + L * a.layer_pitch + a.wire + a.z_gap,
-                    bot - L * a.layer_pitch - a.wire - a.z_gap)
+            return (sgn * (a.toothW / 2 + L * a.layerPitch + a.wire + a.clearance),
+                    top + L * a.layerPitch + a.wire + a.zGap,
+                    bot - L * a.layerPitch - a.wire - a.zGap)
 
         lines = []
         for j, (L, pos, d) in enumerate(turns):
@@ -361,16 +366,16 @@ def gen_radial(a):
             r = pos + a.lead * d
             if j == 0:
                 x, y = xy(theta, r, aa)
-                if k == 0 or a.separate_coils:
+                if k == 0 or a.separateCoils:
                     g.g0(x=x, y=y); g.g0(z=zt + 3); g.g1(x, y, zt)
                     g.c(f"TOOTH {tooth}: TIE WIRE START TO ANCHOR PIN, THEN CYCLE START"); g.raw("M0")
                 else:
-                    g.g1(x, y, a.cross_z)        # crossover arrives above stack
+                    g.g1(x, y, a.crossZ)        # crossover arrives above stack
                     g.g1(x, y, zt)
                 g.c("LAYER 1")
             elif turns[j - 1][0] != L:
                 g.c(f"LAYER {L + 1}")
-            lines.append(g.line_no())
+            lines.append(g.lineNo())
             g.c(f"T{j + 1} R{f3(pos)}")
             for (rr, tt, zz) in ((r, aa, zb), (r, -aa, zb), (r, -aa, zt)):
                 x, y = xy(theta, rr, tt); g.g1(x, y, zz)
@@ -380,23 +385,23 @@ def gen_radial(a):
                 x, y = xy(theta, pn + a.lead * dn, an); g.g1(x, y, ztn)
             else:
                 x, y = xy(theta, r, aa); g.g1(x, y, zt)
-            pause_check(g, a, j, len(turns))
-        rows += report_rows(tooth, turns, lines)
+            pauseCheck(g, a, j, len(turns))
+        rows += reportRows(tooth, turns, lines)
         # leave tooth: lift to crossover height
-        r_last = turns[-1][1]
-        x, y = xy(theta, r_last, sgn * (a.tooth_w / 2 + a.clearance))
-        g.g1(x, y, a.cross_z)
-        if a.separate_coils and k < len(teeth) - 1:
-            g.g0(z=a.safe_z)
+        rLast = turns[-1][1]
+        x, y = xy(theta, rLast, sgn * (a.toothW / 2 + a.clearance))
+        g.g1(x, y, a.crossZ)
+        if a.separateCoils and k < len(teeth) - 1:
+            g.g0(z=a.safeZ)
             g.c(f"TOOTH {tooth} DONE: TIE OFF FINISH LEAD, CUT, THEN CYCLE START"); g.raw("M0")
-        elif a.pause_between and k < len(teeth) - 1:
+        elif a.pauseBetween and k < len(teeth) - 1:
             g.c("ROUTE / TAPE CROSSOVER WIRE, THEN CYCLE START"); g.raw("M0")
         elif k < len(teeth) - 1:
             nth = math.radians(a.angle0 + (teeth[k + 1] - 1) * 360.0 / a.slots)
             steps = max(2, int(abs(math.degrees(nth - theta)) / 10))
             for i in range(1, steps):
                 th = theta + (nth - theta) * i / steps
-                x, y = xy(th, a.r_cross, 0); g.g1(x, y, a.cross_z)
+                x, y = xy(th, a.rCross, 0); g.g1(x, y, a.crossZ)
     g.footer()
     return g, rows
 
@@ -476,13 +481,13 @@ def main():
     p.add_argument("--pause-between", action="store_true", help="M0 between teeth")
     p.add_argument("--endcap", type=float, default=0, help="end-cap insulator height above stack (mm)")
 
-    a = ap.parse_args()
-    if a.mode == "axial" and not (0.0 <= a.step_zone <= 1.0): sys.exit("--step-zone must be 0..1")
-    g, rows = gen_axial(a) if a.mode == "axial" else gen_radial(a)
+    a = argparse.Namespace(**{toCamel(k): v for k, v in vars(ap.parse_args()).items()})
+    if a.mode == "axial" and not (0.0 <= a.stepZone <= 1.0): sys.exit("--step-zone must be 0..1")
+    g, rows = genAxial(a) if a.mode == "axial" else genRadial(a)
     g.save(a.out)
     print(f"Wrote {a.out}: {len(g.lines)} lines")
     if a.report:
-        write_report(a.report, rows); print(f"Report {a.report}: {len(rows)} turns")
+        writeReport(a.report, rows); print(f"Report {a.report}: {len(rows)} turns")
     if a.preview:
         preview(g, a.preview, a.out); print(f"Preview {a.preview}")
 

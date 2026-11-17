@@ -32,7 +32,7 @@
 #include <string>
 #include <vector>
 
-static const double PI = 3.14159265358979323846;
+static const double pi = 3.14159265358979323846;
 
 struct Pt { double x, y; };
 struct LoopPt { double x, y, s; };
@@ -123,17 +123,17 @@ struct Pitch {
 class GCode {
 public:
     GCode(double feed, double safeZ, int tool, bool exact)
-        : feed_(feed), safeZ_(safeZ), tool_(tool), exact_(exact) {}
+        : feedRate(feed), safeHeight(safeZ), toolNumber(tool), exactStop(exact) {}
 
-    size_t lineNo() const { return lines_.size() + 2; }
-    void c(const std::string& t) { lines_.push_back("(" + t + ")"); }
-    void raw(const std::string& t) { lines_.push_back(t); }
-    void g0z(double z) { lines_.push_back("G0 Z" + f3(z)); }
-    void g0xy(double x, double y) { lines_.push_back("G0 X" + f3(x) + " Y" + f3(y)); }
+    size_t lineNo() const { return outLines.size() + 2; }
+    void c(const std::string& t) { outLines.push_back("(" + t + ")"); }
+    void raw(const std::string& t) { outLines.push_back(t); }
+    void g0z(double z) { outLines.push_back("G0 Z" + f3(z)); }
+    void g0xy(double x, double y) { outLines.push_back("G0 X" + f3(x) + " Y" + f3(y)); }
     void g1(double x, double y, double z) {
         std::string w = "G1 X" + f3(x) + " Y" + f3(y) + " Z" + f3(z);
-        if (!feedSet_) { w += " F" + f3(feed_); feedSet_ = true; }
-        lines_.push_back(w);
+        if (!feedWritten) { w += " F" + f3(feedRate); feedWritten = true; }
+        outLines.push_back(w);
     }
     void header(const std::string& title, const std::vector<std::string>& notes) {
         c(title);
@@ -141,14 +141,14 @@ public:
         raw("G21 G90 G17 G94 G40 G49 G80");
         raw("G54");
         raw("M5 (SPINDLE MUST STAY OFF - NEEDLE WINDING)");
-        if (tool_) raw("G43 H" + std::to_string(tool_) + " (NOZZLE " + std::to_string(tool_) + " TIP LENGTH OFFSET)");
-        raw(exact_ ? "G61 (EXACT STOP - NEEDLE TRACES SHARP CORNERS)" : "G64");
-        g0z(safeZ_);
+        if (toolNumber) raw("G43 H" + std::to_string(toolNumber) + " (NOZZLE " + std::to_string(toolNumber) + " TIP LENGTH OFFSET)");
+        raw(exactStop ? "G61 (EXACT STOP - NEEDLE TRACES SHARP CORNERS)" : "G64");
+        g0z(safeHeight);
     }
     void footer() {
-        g0z(safeZ_);
+        g0z(safeHeight);
         raw("M5");
-        if (tool_) raw("G49");
+        if (toolNumber) raw("G49");
         c("WINDING COMPLETE - SECURE WIRE END, THEN CUT");
         raw("M0");
         raw("M30");
@@ -157,18 +157,18 @@ public:
         std::ofstream f(fn, std::ios::binary);
         if (!f) return false;
         f << "%\r\n";
-        for (auto& l : lines_) f << l << "\r\n";
+        for (auto& l : outLines) f << l << "\r\n";
         f << "%\r\n";
         return true;
     }
-    size_t count() const { return lines_.size(); }
+    size_t count() const { return outLines.size(); }
 
 private:
-    std::vector<std::string> lines_;
-    double feed_, safeZ_;
-    int tool_;
-    bool exact_;
-    bool feedSet_ = false;
+    std::vector<std::string> outLines;
+    double feedRate, safeHeight;
+    int toolNumber;
+    bool exactStop;
+    bool feedWritten = false;
 };
 
 using Rows = std::vector<std::vector<std::string>>;
@@ -264,7 +264,7 @@ static std::vector<Pt> roundedOutline(const std::vector<Pt>& core, double R, int
     if (core.size() == 1) {
         int n = segPer90 * 4;
         for (int i = 0; i < n; ++i) {
-            double a = 2 * PI * i / n - PI / 2;
+            double a = 2 * pi * i / n - pi / 2;
             pts.push_back({core[0].x + R * std::cos(a), core[0].y + R * std::sin(a)});
         }
         return pts;
@@ -274,8 +274,8 @@ static std::vector<Pt> roundedOutline(const std::vector<Pt>& core, double R, int
         Pt a = core[(i + n - 1) % n], b = core[i], c = core[(i + 1) % n];
         double aIn = std::atan2(-(b.x - a.x), (b.y - a.y));
         double aOut = std::atan2(-(c.x - b.x), (c.y - b.y));
-        while (aOut < aIn) aOut += 2 * PI;
-        int k = std::max(1, (int)std::ceil((aOut - aIn) / (PI / 2) * segPer90));
+        while (aOut < aIn) aOut += 2 * pi;
+        int k = std::max(1, (int)std::ceil((aOut - aIn) / (pi / 2) * segPer90));
         for (int j = 0; j <= k; ++j) {
             double ang = aIn + (aOut - aIn) * j / k;
             pts.push_back({b.x + R * std::cos(ang), b.y + R * std::sin(ang)});
@@ -421,7 +421,7 @@ static std::vector<Turn> planRadial(double rStart, double rEnd, double wire, dou
                                     double clr, double needleD, const Pitch& pitch, int wanted) {
     double lo = std::min(rStart, rEnd), hi = std::max(rStart, rEnd);
     int rsign = rEnd > rStart ? 1 : -1;
-    double s = std::sin(PI / slots);
+    double s = std::sin(pi / slots);
     std::vector<Turn> turns;
     int k = 0, L = 0;
     while (k < wanted) {
@@ -506,9 +506,9 @@ static GCode genRadial(const Args& a, Rows& rows) {
 
     for (size_t k = 0; k < teeth.size(); ++k) {
         int tooth = teeth[k];
-        double theta = (angle0 + (tooth - 1) * 360.0 / slots) * PI / 180.0;
+        double theta = (angle0 + (tooth - 1) * 360.0 / slots) * pi / 180.0;
         int sgn = pattern[k % pattern.size()];
-        g.c("TOOTH " + std::to_string(tooth) + "  angle " + f3(theta * 180.0 / PI) + "  direction " + (sgn > 0 ? "+" : "-"));
+        g.c("TOOTH " + std::to_string(tooth) + "  angle " + f3(theta * 180.0 / pi) + "  direction " + (sgn > 0 ? "+" : "-"));
         auto aaOf = [&](int L) { return sgn * (toothW / 2 + L * lp + wire + clr); };
         auto ztOf = [&](int L) { return top + L * lp + wire + zGap; };
         auto zbOf = [&](int L) { return bot - L * lp - wire - zGap; };
@@ -552,8 +552,8 @@ static GCode genRadial(const Args& a, Rows& rows) {
         } else if (pauseBetween && k + 1 < teeth.size()) {
             g.c("ROUTE / TAPE CROSSOVER WIRE, THEN CYCLE START"); g.raw("M0");
         } else if (k + 1 < teeth.size()) {
-            double nth = (angle0 + (teeth[k + 1] - 1) * 360.0 / slots) * PI / 180.0;
-            int steps = std::max(2, (int)(std::fabs((nth - theta) * 180.0 / PI) / 10));
+            double nth = (angle0 + (teeth[k + 1] - 1) * 360.0 / slots) * pi / 180.0;
+            int steps = std::max(2, (int)(std::fabs((nth - theta) * 180.0 / pi) / 10));
             for (int i = 1; i < steps; ++i) {
                 double th = theta + (nth - theta) * i / steps;
                 Pt q = xy(th, rCross, 0); g.g1(q.x, q.y, crossZ);

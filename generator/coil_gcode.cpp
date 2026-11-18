@@ -1,6 +1,9 @@
 // coil_gcode.cpp - Precision needle-winding G-code generator for a 3-axis CNC mill (Mach4)
 //
 // C++17 twin of coil_gcode.py: same algorithms, same options, byte-identical output.
+// v2: strict input validation, tooth exit on the coil's outside, --pause-between keeps the
+//     crossover arc (v1 drove straight across and could hit the stator clamp nut).
+//     v1 is kept in legacy/ and under the git tag generator-v1.
 // Build:   g++ -O2 -std=c++17 -o coil_gcode coil_gcode.cpp
 //          (MSVC: cl /O2 /std:c++17 /EHsc coil_gcode.cpp)
 //
@@ -21,6 +24,9 @@
 //   --report turns.csv              every turn: tooth, turn, layer, position, pitch, line
 
 #include <algorithm>
+#include <cctype>
+#include <cerrno>
+#include <climits>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -41,6 +47,27 @@ struct Turn { int L; double pos; int d; };
 [[noreturn]] static void die(const std::string& m) { std::cerr << m << "\n"; std::exit(1); }
 
 // ---------------------------------------------------------------- helpers
+static double parseDouble(const std::string& s, const std::string& ctx) {
+    if (s.empty()) die("Empty number for " + ctx);
+    char* end = nullptr;
+    double v = std::strtod(s.c_str(), &end);
+    while (end && *end && std::isspace(static_cast<unsigned char>(*end))) ++end;
+    if (!end || *end != '\0' || !std::isfinite(v))
+        die("Invalid numeric value '" + s + "' for " + ctx);
+    return v;
+}
+
+static int parseInt(const std::string& s, const std::string& ctx) {
+    if (s.empty()) die("Empty integer for " + ctx);
+    char* end = nullptr;
+    errno = 0;
+    long v = std::strtol(s.c_str(), &end, 10);
+    while (end && *end && std::isspace(static_cast<unsigned char>(*end))) ++end;
+    if (!end || *end != '\0' || errno == ERANGE || v < INT_MIN || v > INT_MAX)
+        die("Invalid integer value '" + s + "' for " + ctx);
+    return static_cast<int>(v);
+}
+
 static std::string f3(double v) {
     v = std::copysign(std::floor(std::fabs(v) * 1e6 + 0.5), v) / 1e6;   // same rounding as the Python twin
     char buf[64];
@@ -68,10 +95,13 @@ static std::vector<double> parseSchedule(const std::string& text) {
         while (ts >> tok) {
             size_t star = tok.find('*');
             if (star != std::string::npos) {
-                int n = std::atoi(tok.substr(0, star).c_str());
-                double v = std::atof(tok.substr(star + 1).c_str());
+                int n = parseInt(tok.substr(0, star), "pitch schedule repeat count");
+                if (n <= 0) die("Pitch repeat count must be > 0 in '" + tok + "'.");
+                double v = parseDouble(tok.substr(star + 1), "pitch schedule value");
                 for (int i = 0; i < n; ++i) vals.push_back(v);
-            } else vals.push_back(std::atof(tok.c_str()));
+            } else {
+                vals.push_back(parseDouble(tok, "pitch schedule value"));
+            }
         }
     }
     if (vals.empty()) die("Empty pitch schedule.");
@@ -85,7 +115,11 @@ struct Args {
     std::set<std::string> flags;
     double num(const std::string& k, double def) const {
         auto it = kv.find(k);
-        return it == kv.end() ? def : std::atof(it->second.c_str());
+        return it == kv.end() ? def : parseDouble(it->second, "--" + k);
+    }
+    int integer(const std::string& k, int def) const {
+        auto it = kv.find(k);
+        return it == kv.end() ? def : parseInt(it->second, "--" + k);
     }
     std::string str(const std::string& k, const std::string& def) const {
         auto it = kv.find(k);
@@ -101,6 +135,7 @@ struct Pitch {
     std::string desc;
     explicit Pitch(const Args& a) {
         double wire = a.num("wire", 0.5), pf = a.num("pitch-factor", 1.05);
+        if (pf <= 0) die("--pitch-factor must be > 0");
         if (a.has("pitch-file")) {
             std::ifstream f(a.str("pitch-file", ""));
             if (!f) die("cannot read " + a.str("pitch-file", ""));
@@ -177,13 +212,19 @@ using Rows = std::vector<std::vector<std::string>>;
 static std::vector<std::string> resolveClearance(const Args& a, double& clr, double& layerPitch) {
     std::vector<std::string> w;
     double nd = a.num("needle-d", 1.2);
+    if (nd <= 0) die("--needle-d must be > 0");
+    if (a.num("gap", 0.25) < 0) die("--gap must be >= 0");
     if (!a.has("clearance")) clr = nd / 2 + a.num("gap", 0.25);
     else {
         clr = a.num("clearance", 0);
+        if (clr <= 0) die("--clearance must be > 0");
         if (clr < nd / 2 + 0.05)
             w.push_back("WARNING clearance " + f3(clr) + " < needle radius " + f3(nd / 2) + " - nozzle will rub the coil");
     }
     layerPitch = a.has("layer-pitch") ? a.num("layer-pitch", 0) : a.num("wire", 0.5);
+    if (layerPitch <= 0) die("--layer-pitch must be > 0");
+    if (a.integer("tool", 0) < 0) die("--tool must be >= 0");
+    if (a.integer("pause-every", 0) < 0) die("--pause-every must be >= 0");
     return w;
 }
 
@@ -229,7 +270,11 @@ static void pauseCheck(GCode& g, int every, size_t j, size_t n) {
     }
 }
 
-static std::string upper(std::string s) { std::transform(s.begin(), s.end(), s.begin(), ::toupper); return s; }
+static std::string upper(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+    return s;
+}
 
 static std::string joinInts(const std::vector<int>& v, const std::string& sep) {
     std::string s;
@@ -245,6 +290,7 @@ static std::vector<Pt> lineOffsetPoly(const std::vector<Pt>& poly, double d) {
     for (size_t i = 0; i < n; ++i) {
         Pt a = poly[i], b = poly[(i + 1) % n];
         double dx = b.x - a.x, dy = b.y - a.y, L = std::hypot(dx, dy);
+        if (L < 1e-12) die("Degenerate polygon edge in former geometry.");
         double nx = dy / L, ny = -dx / L;
         lines.push_back({{a.x + nx * d, a.y + ny * d}, {dx, dy}});
     }
@@ -253,8 +299,15 @@ static std::vector<Pt> lineOffsetPoly(const std::vector<Pt>& poly, double d) {
         const Ln& A = lines[(i + n - 1) % n];
         const Ln& B = lines[i];
         double den = A.dir.x * B.dir.y - A.dir.y * B.dir.x;
+        if (std::fabs(den) < 1e-12) die("Parallel adjacent edges in former geometry.");
         double t = ((B.p.x - A.p.x) * B.dir.y - (B.p.y - A.p.y) * B.dir.x) / den;
         out.push_back({A.p.x + A.dir.x * t, A.p.y + A.dir.y * t});
+    }
+    // Verify that inward offset did not invert any edge direction
+    for (size_t i = 0; i < n; ++i) {
+        Pt a = out[i], b = out[(i + 1) % n];
+        double dot = (b.x - a.x) * lines[i].dir.x + (b.y - a.y) * lines[i].dir.y;
+        if (dot <= 1e-9) die("--corner-r is too large for the specified former dimensions.");
     }
     return out;
 }
@@ -334,24 +387,39 @@ static std::vector<Turn> planAxial(double wire, double height, int wanted, const
 static GCode genAxial(const Args& a, Rows& rows) {
     std::string shape = a.str("shape", "trapezoid");
     double wire = a.num("wire", 0.5);
-    int turnsWanted = (int)a.num("turns", 60);
+    int turnsWanted = a.integer("turns", 60);
     double height = a.num("height", 8), lead = a.num("lead", 0);
     double wIn = a.num("w-inner", 12), wOut = a.num("w-outer", 24), len = a.num("length", 30);
     double cr = a.num("corner-r", 3);
     std::string dir = a.str("direction", "ccw"), lay = a.str("lay", "step");
+    std::string pathMode = a.str("path-mode", "blend");
     double zone = a.num("step-zone", 0.1);
-    int seg90 = (int)a.num("seg-per-90", 8), every = (int)a.num("pause-every", 0);
+    int seg90 = a.integer("seg-per-90", 8), every = a.integer("pause-every", 0);
+    double feed = a.num("feed", 600);
+
+    if (wire <= 0) die("--wire must be > 0");
+    if (turnsWanted <= 0) die("--turns must be >= 1");
+    if (feed <= 0) die("--feed must be > 0");
+    if (seg90 < 1) die("--seg-per-90 must be >= 1");
+    if (cr < 0) die("--corner-r must be >= 0");
     if (zone < 0.0 || zone > 1.0) die("--step-zone must be 0..1");
+    if (dir != "ccw" && dir != "cw") die("--direction must be ccw or cw");
+    if (lay != "step" && lay != "helical") die("--lay must be step or helical");
+    if (pathMode != "blend" && pathMode != "exact") die("--path-mode must be blend or exact");
     bool helical = (lay == "helical");
 
     std::vector<Pt> core;
     if (shape == "trapezoid") {
+        if (wIn <= 0 || wOut <= 0 || len <= 0) die("--w-inner, --w-outer, and --length must be > 0");
         core = lineOffsetPoly({{-wIn / 2, -len / 2}, {wIn / 2, -len / 2}, {wOut / 2, len / 2}, {-wOut / 2, len / 2}}, -cr);
     } else if (shape == "rect") {
+        if (wIn <= 0 || len <= 0) die("--w-inner and --length must be > 0");
         core = lineOffsetPoly({{-wIn / 2, -len / 2}, {wIn / 2, -len / 2}, {wIn / 2, len / 2}, {-wIn / 2, len / 2}}, -cr);
     } else if (shape == "round") {
+        double diam = a.num("diameter", 20);
+        if (diam <= 0) die("--diameter must be > 0");
         core = {{0, 0}};
-        cr = a.num("diameter", 20) / 2;
+        cr = diam / 2;
     } else die("shape must be trapezoid, rect or round");
 
     double clr = 0, lp = 0;
@@ -365,7 +433,7 @@ static GCode genAxial(const Args& a, Rows& rows) {
     warns.insert(warns.end(), rc.begin(), rc.end());
     for (auto& w : warns) std::cout << w << "\n";
 
-    GCode g(a.num("feed", 600), a.num("safe-z", 40), (int)a.num("tool", 0), a.str("path-mode", "blend") == "exact");
+    GCode g(feed, a.num("safe-z", 40), a.integer("tool", 0), pathMode == "exact");
     std::vector<int> perLayer(layers, 0);
     for (auto& t : turns) perLayer[t.L]++;
     std::vector<std::string> notes = warns;
@@ -392,8 +460,10 @@ static GCode genAxial(const Args& a, Rows& rows) {
         const Pt& start = loops[t.L].first;
         const auto& loop = loops[t.L].second;
         double z0 = t.pos + lead * t.d;
-        const Turn& nx = (j + 1 < turns.size()) ? turns[j + 1] : t;
-        double z1 = nx.pos + lead * nx.d;
+        // Only ramp Z within the same layer; on the last turn of a layer stay at z0
+        // so we don't flip the lead direction before stepping out to the next layer.
+        bool sameLayerNext = (j + 1 < turns.size() && turns[j + 1].L == t.L);
+        double z1 = sameLayerNext ? (turns[j + 1].pos + lead * turns[j + 1].d) : z0;
         if (j == 0) {
             g.g0xy(start.x, start.y); g.g0z(z0 + 5);
             g.g1(start.x, start.y, z0);
@@ -443,22 +513,53 @@ static std::vector<Turn> planRadial(double rStart, double rEnd, double wire, dou
 
 static GCode genRadial(const Args& a, Rows& rows) {
     double wire = a.num("wire", 0.5);
-    int turnsWanted = (int)a.num("turns", 60);
-    int slots = (int)a.num("slots", 12);
+    int turnsWanted = a.integer("turns", 60);
+    int slots = a.integer("slots", 12);
     double toothW = a.num("tooth-w", 5), stack = a.num("stack", 20);
     double rStart = a.num("r-start", 16), rEnd = a.num("r-end", 28);
     double angle0 = a.num("angle0", 0), needleD = a.num("needle-d", 1.2), zGap = a.num("z-gap", 0.5);
     double lead = a.num("lead", 0);
-    int every = (int)a.num("pause-every", 0);
+    int every = a.integer("pause-every", 0);
+    double feed = a.num("feed", 600);
+    std::string pathMode = a.str("path-mode", "exact");
     bool pauseBetween = a.flag("pause-between"), separate = a.flag("separate-coils");
+
+    if (wire <= 0) die("--wire must be > 0");
+    if (turnsWanted <= 0) die("--turns must be >= 1");
+    if (slots < 2) die("--slots must be >= 2");
+    if (toothW <= 0) die("--tooth-w must be > 0");
+    if (stack <= 0) die("--stack must be > 0");
+    if (rStart <= 0 || rEnd <= 0) die("--r-start and --r-end must be > 0");
+    if (feed <= 0) die("--feed must be > 0");
+    if (pathMode != "exact" && pathMode != "blend") die("--path-mode must be exact or blend");
 
     std::vector<int> teeth;
     std::string ts = a.str("teeth", "");
-    if (ts.empty()) { for (int i = 1; i <= slots; ++i) teeth.push_back(i); }
-    else { std::stringstream ss(ts); std::string tok; while (std::getline(ss, tok, ',')) teeth.push_back(std::atoi(tok.c_str())); }
+    if (ts.empty()) {
+        for (int i = 1; i <= slots; ++i) teeth.push_back(i);
+    } else {
+        std::stringstream ss(ts);
+        std::string tok;
+        while (std::getline(ss, tok, ',')) {
+            int t = parseInt(tok, "--teeth");
+            if (t < 1 || t > slots) die("tooth index " + std::to_string(t) + " out of range 1.." + std::to_string(slots));
+            teeth.push_back(t);
+        }
+        if (teeth.empty()) die("--teeth cannot be empty");
+    }
+
     std::vector<int> pattern;
-    { std::stringstream ss(a.str("pattern", "+,-")); std::string tok;
-      while (std::getline(ss, tok, ',')) pattern.push_back(tok.find('+') != std::string::npos ? 1 : -1); }
+    {
+        std::stringstream ss(a.str("pattern", "+,-"));
+        std::string tok;
+        while (std::getline(ss, tok, ',')) {
+            bool hasPlus = tok.find('+') != std::string::npos;
+            bool hasMinus = tok.find('-') != std::string::npos;
+            if (hasPlus == hasMinus) die("--pattern entries must be '+' or '-'");
+            pattern.push_back(hasPlus ? 1 : -1);
+        }
+        if (pattern.empty()) die("--pattern cannot be empty");
+    }
     int rsign = rEnd > rStart ? 1 : -1;
 
     double clr = 0, lp = 0;
@@ -484,7 +585,7 @@ static GCode genRadial(const Args& a, Rows& rows) {
     warns.insert(warns.end(), rc.begin(), rc.end());
 
     double safeZ = a.num("safe-z", 40);
-    GCode g(a.num("feed", 600), safeZ, (int)a.num("tool", 0), a.str("path-mode", "exact") != "blend");
+    GCode g(feed, safeZ, a.integer("tool", 0), pathMode == "exact");
     std::vector<int> perLayer(layers, 0);
     for (auto& t : turns) perLayer[t.L]++;
     std::vector<std::string> notes = {
@@ -544,14 +645,17 @@ static GCode genRadial(const Args& a, Rows& rows) {
             pauseCheck(g, every, j, turns.size());
         }
         reportRows(rows, tooth, turns, lines);
-        Pt p = xy(theta, turns.back().pos, sgn * (toothW / 2 + clr));
+        // Stay at the outer layer clearance (aaOf(turns.back().L)) while lifting to crossZ
+        // so the nozzle does not cut inward through the wound coil.
+        Pt p = xy(theta, turns.back().pos, aaOf(turns.back().L));
         g.g1(p.x, p.y, crossZ);
         if (separate && k + 1 < teeth.size()) {
             g.g0z(safeZ);
             g.c("TOOTH " + std::to_string(tooth) + " DONE: TIE OFF FINISH LEAD, CUT, THEN CYCLE START"); g.raw("M0");
-        } else if (pauseBetween && k + 1 < teeth.size()) {
-            g.c("ROUTE / TAPE CROSSOVER WIRE, THEN CYCLE START"); g.raw("M0");
         } else if (k + 1 < teeth.size()) {
+            if (pauseBetween) {
+                g.c("ROUTE / TAPE CROSSOVER WIRE, THEN CYCLE START"); g.raw("M0");
+            }
             double nth = (angle0 + (teeth[k + 1] - 1) * 360.0 / slots) * pi / 180.0;
             int steps = std::max(2, (int)(std::fabs((nth - theta) * 180.0 / pi) / 10));
             for (int i = 1; i < steps; ++i) {
@@ -592,6 +696,25 @@ int main(int argc, char** argv) {
     if (argc < 2) { usage(); return 1; }
     std::string mode = argv[1];
     if (mode == "-h" || mode == "--help") { usage(); return 0; }
+    if (mode != "axial" && mode != "radial") die("mode must be axial or radial");
+
+    const std::set<std::string> commonOpts = {
+        "wire", "turns", "pitch", "pitch-file", "pitch-factor", "layer-pitch",
+        "lead", "needle-d", "gap", "clearance", "feed", "safe-z", "tool",
+        "reach", "pause-every", "report", "out", "path-mode"
+    };
+    const std::set<std::string> axialOpts = {
+        "shape", "w-inner", "w-outer", "length", "diameter", "corner-r",
+        "height", "direction", "flange", "lay", "step-zone", "seg-per-90"
+    };
+    const std::set<std::string> radialOpts = {
+        "slots", "teeth", "pattern", "tooth-w", "stack", "r-start", "r-end",
+        "r-cross", "cross-z", "z-gap", "angle0", "endcap"
+    };
+    const std::set<std::string> radialFlags = {
+        "pause-between", "separate-coils"
+    };
+
     Args a;
     for (int i = 2; i < argc; ++i) {
         std::string k = argv[i];
@@ -599,11 +722,19 @@ int main(int argc, char** argv) {
         if (k == "-o") k = "--out";
         if (k.rfind("--", 0) != 0) die("unexpected argument: " + k);
         k = k.substr(2);
-        if (k == "pause-between" || k == "separate-coils") { a.flags.insert(k); continue; }
+        if (radialFlags.count(k)) {
+            if (mode != "radial") die("--" + k + " is only valid in radial mode");
+            a.flags.insert(k);
+            continue;
+        }
+        bool validKey = commonOpts.count(k) ||
+                        (mode == "axial" && axialOpts.count(k)) ||
+                        (mode == "radial" && radialOpts.count(k));
+        if (!validKey) die("unknown or mode-mismatched option: --" + k);
         if (i + 1 >= argc) die("missing value for --" + k);
         a.kv[k] = argv[++i];
     }
-    if (mode != "axial" && mode != "radial") die("mode must be axial or radial");
+
     Rows rows;
     GCode g = mode == "axial" ? genAxial(a, rows) : genRadial(a, rows);
     std::string out = a.str("out", "coil.tap");

@@ -155,7 +155,7 @@ g++ -O2 -std=c++17 -o coil_gcode coil_gcode.cpp      (Linux, MinGW)
 cl /O2 /std:c++17 /EHsc coil_gcode.cpp                (Visual Studio)
 ```
 
-The commands in this guide are run from the `generator/` folder. Both take the same options and produce byte-identical G-code, console messages and turn reports. Both round numbers the same way, rounding to the nearest micron before printing, so that tiny floating-point differences between the two languages cannot change the last digit. This is confirmed on twelve test configurations covering every option, and `tests/parity_test.py` repeats that check. Only `--preview` is Python-only.
+The commands in this guide are run from the `generator/` folder. Both take the same options and produce byte-identical G-code, console messages and turn reports. Both round numbers the same way, rounding to the nearest micron before printing, so that tiny floating-point differences between the two languages cannot change the last digit. This is confirmed on thirteen test configurations covering every option, and `tests/parity_test.py` repeats that check. It also checks that both versions reject the same invalid inputs. Only `--preview` is Python-only.
 
 ### 4.2 Coordinates and work zero
 
@@ -212,7 +212,7 @@ The nozzle diameter has a large effect. On the example 12-slot, 48 mm stator wit
 | Option | Behaviour |
 |---|---|
 | (default) | A continuous crossover wire runs at radius `--r-cross` and height `--cross-z`. Both are calculated automatically if not given |
-| `--pause-between` | Pauses (M0) so you can route or tape the crossover by hand |
+| `--pause-between` | Pauses (M0) so you can route or tape the crossover by hand, then follows the same crossover arc. (Before v2 it moved straight across to the next tooth, which on the v3 outrunner fixture passed through the clamp nut.) |
 | `--separate-coils` | Each tooth gets its own start and finish leads. The machine pauses to tie off and cut, and pauses again to tie on the next start. Best for bare stators and for prototypes you want to test coil by coil |
 
 For example, phase A of a 12-slot stator wound A, −A, A, −A is `--teeth 1,4,7,10 --pattern "+,-"`.
@@ -253,6 +253,7 @@ Every warning is printed to the console and also written as a comment in the pro
 | Pitch below wire diameter | Turns would ride up on each other |
 | Clearance below nozzle radius | The nozzle would rub the coil |
 | No end caps (`--endcap 0`) | Reminder to insulate and deburr the stack |
+| Invalid input | The program stops with a clear message instead of winding. This covers numbers it cannot read (such as `0,35` with a comma), `nan`/`inf`, unknown or misspelt options, options from the other mode, sizes that must be positive, teeth outside 1…slots, invalid `--pattern` entries, and a corner radius too large for the former |
 
 ### 4.8 Program structure
 
@@ -261,7 +262,7 @@ Each program has these parts:
 1. **Header comments.** Coil summary, pitch description, turns per layer, build height, clearances, warnings and work-zero instructions.
 2. **Setup.** `G21 G90 G17 G94 G40 G49 G80`, `G54`, `M5` (the spindle stays off), `G43 H<n>` if `--tool` is given, then the path mode. Axial programs use G64 (blended); radial programs use G61 (exact stop, so the nozzle traces sharp corners precisely). `--path-mode` overrides either.
 3. **Approach and first pause.** A rapid move above the start point, a feed move down, then M0 to tie the wire start to an anchor post.
-4. **Winding.** Every turn is labelled with a comment, for example `(T12 Z5.72)` or `(T12 R18.84)`, followed by G1 moves at `--feed`.
+4. **Winding.** In axial mode, the Z step onto the next layer is made at the loop start point, together with the step outward. Every turn is labelled with a comment, for example `(T12 Z5.72)` or `(T12 R18.84)`, followed by G1 moves at `--feed`.
 5. **End.** Retract to `--safe-z`, M5, G49 if a tool offset was used, M0 to secure the finish lead, M30.
 
 Files are written with CRLF line endings, wrapped in `%`, with coordinates to 0.001 mm.
@@ -394,7 +395,7 @@ Turns spaced wider than the wire diameter can slip, because nothing holds them i
 
 | Item | Result |
 |---|---|
-| Python and C++ outputs | Byte-identical G-code, console output and reports on 12 configurations covering every option |
+| Python and C++ outputs | Byte-identical G-code, console output and reports on 13 configurations covering every option; the same 21 invalid inputs rejected by both |
 | Turn spacing | An independent parser confirmed every within-layer gap on a mixed schedule to 0.000 µm, and the lead applied on 60 of 60 turns |
 | Step lay | 97 % of moves lie exactly on their turn's Z; the remainder fall inside crossover zones only |
 | Assembly interference | 0 interferences across all 46 parts (it was 32 before the v3 rebuild) |
@@ -423,7 +424,8 @@ Turns spaced wider than the wire diameter can slip, because nothing holds them i
 | `examples/example_axial_small_trapezoid.tap` and `_turns.csv` | Example axial program and its turn report |
 | `examples/example_radial_5010_phaseA.tap` and `_turns.csv` | Example radial program (phase A) and its turn report |
 | `docs/images/` | Path previews |
-| `tests/parity_test.py` | Builds the C++ generator and checks it against the Python one on 12 configurations. Run it after every generator change |
+| `generator/legacy/` | Generator v1, kept for reference (also git tag `generator-v1`) |
+| `tests/parity_test.py` | Builds the C++ generator and checks it against the Python one: 13 output configurations plus 21 invalid inputs. Run it after every generator change |
 | `cad/` | Fusion archive, STEP exports and the earlier concept models (see `cad/README.md`) |
 
 The Fusion cloud project `Coil_Winding_System › Needle Winding Apparatus v3` is the master copy of the CAD. The files in `cad/` are exported snapshots of it.

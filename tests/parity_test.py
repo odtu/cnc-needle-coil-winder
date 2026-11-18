@@ -6,7 +6,8 @@ parity_test.py - check that coil_gcode.py and coil_gcode.cpp produce identical o
     python tests/parity_test.py --cpp PATH      # use an already-built binary
 
 For every configuration below, both generators are run and their G-code, turn report and
-console output are compared byte for byte. Exit code 0 = all identical.
+console output are compared byte for byte. Invalid inputs must be rejected by both, with the
+same message where both use their own validation. Exit code 0 = all checks passed.
 """
 import argparse, os, shutil, subprocess, sys, tempfile
 
@@ -36,7 +37,21 @@ configs = [
      "--turns", "70", "--needle-d", "0.5", "--gap", "0.1", "--pitch", "0.14"],
     ["radial", "--slots", "18", "--tooth-w", "3", "--stack", "6", "--r-start", "28", "--r-end", "21", "--wire", "0.3",
      "--turns", "40", "--needle-d", "0.8", "--teeth", "1,4,7,10,13,16", "--pattern", "+,-"],
+    ["radial", "--slots", "12", "--tooth-w", "4", "--stack", "10", "--r-start", "15", "--r-end", "22", "--wire", "0.35",
+     "--turns", "40", "--needle-d", "1.0", "--teeth", "1,4,7,10", "--pattern", "+,-", "--pause-between"],
 ]
+
+# invalid input: both versions must stop with the same message (exit code 1)
+errorCases = [
+    ["axial", "--turns", "0"], ["axial", "--wire", "-0.5"], ["axial", "--w-inner", "4", "--corner-r", "3"],
+    ["axial", "--shape", "round", "--diameter", "0"], ["axial", "--step-zone", "1.5"], ["axial", "--pitch", "0*0.4"],
+    ["axial", "--pitch", "4*0,4"], ["axial", "--gap", "-1"], ["axial", "--clearance", "0"], ["axial", "--tool", "-2"],
+    ["radial", "--teeth", "1,13"], ["radial", "--teeth", "1,,4"], ["radial", "--pattern", "+,x"],
+    ["radial", "--slots", "1"], ["radial", "--stack", "0"], ["radial", "--pause-every", "-1"],
+]
+# rejected by both, wording may differ (Python argparse formats its own errors)
+rejectCases = [["radial", "--wire", "0,35"], ["radial", "--teeht", "1,4"], ["radial", "--height", "8"],
+               ["axial", "--wire", "nan"], ["axial", "--turns", "99999999999"]]
 
 def buildCpp(tmp):
     exe = os.path.join(tmp, "coil_gcode.exe" if os.name == "nt" else "coil_gcode")
@@ -70,8 +85,16 @@ def main():
         fails += not same
         lines = p[0].count(b"\n")
         print(f"{'MATCH' if same else 'DIFF '}  {lines:5d} lines  {' '.join(os.path.basename(x) for x in cfg)}")
+    for cfg in errorCases + rejectCases:
+        p = subprocess.run([sys.executable, pyScript] + cfg + ["-o", os.path.join(tmp, "e.tap")], capture_output=True, text=True)
+        c = subprocess.run([exe] + cfg + ["-o", os.path.join(tmp, "e.tap")], capture_output=True, text=True)
+        pMsg, cMsg = p.stderr.strip().splitlines()[-1:] , c.stderr.strip().splitlines()[-1:]
+        same = p.returncode != 0 and c.returncode != 0 and (cfg in rejectCases or pMsg == cMsg)
+        fails += not same
+        print(f"{'REJECT' if same else 'FAIL  '}  {' '.join(cfg):40s} {cMsg[0] if cMsg else ''}")
     shutil.rmtree(tmp, ignore_errors=True)
-    print(f"\n{len(configs) - fails}/{len(configs)} configurations identical")
+    total = len(configs) + len(errorCases) + len(rejectCases)
+    print(f"\n{total - fails}/{total} checks passed ({len(configs)} output configurations, {len(errorCases) + len(rejectCases)} invalid inputs)")
     sys.exit(1 if fails else 0)
 
 if __name__ == "__main__":

@@ -16,6 +16,7 @@ The spindle stays locked. A ruby-tipped winding nozzle is clamped to the spindle
 | `generator/coil_gcode.py` | G-code generator, Python 3 |
 | `generator/coil_gcode.cpp` | Same generator in C++17, byte-identical output |
 | `generator/spacing_example.txt` | Example per-turn pitch schedule |
+| `generator/legacy/` | Generator v1 (superseded, kept for reference; also git tag `generator-v1`) |
 | `examples/` | Example `.tap` programs and their per-turn CSV reports |
 | `docs/Needle_Winding_System_Guide.md` | **Full guide**: how the apparatus and the generator work |
 | `cad/` | Fusion exports of the winding apparatus (see `cad/README.md`) |
@@ -49,7 +50,7 @@ The spindle must **never run** while the nozzle and wire are fitted. The program
 
 ## Status
 
-- The generator is complete and verified: the Python and C++ versions match on every test configuration.
+- The generator is at **v2** and verified: the Python and C++ versions match on every test configuration, and both reject invalid input with the same messages. v2 added strict input validation and fixed a crossover move that could hit the stator clamp nut (see `docs/` and the git history). v1 is kept in `generator/legacy/` and under the git tag `generator-v1`.
 - The apparatus is at design iteration v3: Part and Assembly designs in Fusion, fully constrained, with zero interferences. Six machined parts are fully parametric.
 - Waiting on the real nozzle and stator dimensions, which will set the parametric parts and the examples.
 

@@ -9,6 +9,10 @@ Output is plain G0/G1 only. C++ twin: coil_gcode.cpp (byte-identical output).
   python coil_gcode.py axial  --help
   python coil_gcode.py radial --help
 
+v2: strict input validation, tooth exit on the coil's outside, --pause-between keeps the
+crossover arc (v1 drove straight across and could hit the stator clamp nut).
+v1 is kept in legacy/ and under the git tag generator-v1.
+
 All units mm. Work zero (G54) is taken with the NOZZLE TIP:
   axial : X0 Y0 = coil centre,   Z0 = bottom of the winding window (lower flange face)
   radial: X0 Y0 = stator centre, Z0 = top face of the lamination stack
@@ -26,13 +30,50 @@ TURN SPACING (the distance between windings)
                                the traverse direction (calibrate: wind, measure, adjust)
   --report turns.csv           every turn: tooth, turn, layer, position, pitch, G-code line
 """
-import argparse, math, sys
+import argparse, math, re, sys
 
 # ----------------------------------------------------------------- helpers
 def toCamel(name):
     """argparse dest (snake_case, from the --kebab-case flag) -> camelCase attribute."""
     head, *rest = name.split("_")
     return head + "".join(w[:1].upper() + w[1:] for w in rest)
+
+def die(msg):
+    sys.exit(msg)
+
+_FLOAT = re.compile(r"\s*[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?\s*")
+_INT = re.compile(r"\s*([+-]?\d+)?\s*")
+
+def parseDouble(s, ctx):
+    """Same rules as the C++ twin: a finite decimal number, surrounding spaces allowed."""
+    if s == "": die(f"Empty number for {ctx}")
+    if not _FLOAT.fullmatch(s): die(f"Invalid numeric value '{s}' for {ctx}")
+    return float(s)
+
+def parseInt(s, ctx):
+    """Same rules as the C++ twin (strtol): optional sign, digits, surrounding spaces, 32-bit range."""
+    if s == "": die(f"Empty integer for {ctx}")
+    m = _INT.fullmatch(s)
+    v = int(m.group(1)) if m and m.group(1) else 0
+    if not m or not -2 ** 31 <= v <= 2 ** 31 - 1: die(f"Invalid integer value '{s}' for {ctx}")
+    return v
+
+def finiteFloat(s):
+    """argparse type: reject '0,35', 'nan', 'inf' like the C++ twin does."""
+    if not _FLOAT.fullmatch(s): raise argparse.ArgumentTypeError(f"invalid numeric value '{s}'")
+    return float(s)
+
+def int32(s):
+    m = _INT.fullmatch(s)
+    if not m or not m.group(1) or not -2 ** 31 <= int(m.group(1)) <= 2 ** 31 - 1:
+        raise argparse.ArgumentTypeError(f"invalid integer value '{s}'")
+    return int(m.group(1))
+
+def splitList(s):
+    """Split on commas like C++ std::getline: no token after a trailing comma."""
+    parts = s.split(",")
+    if parts and parts[-1] == "": parts.pop()
+    return parts
 
 def f3(v):
     v = math.copysign(math.floor(abs(v) * 1e6 + 0.5), v) / 1e6   # same rounding as the C++ twin
@@ -46,10 +87,13 @@ def parseSchedule(text):
         line = line.split("#")[0]
         for tok in line.replace(",", " ").split():
             if "*" in tok:
-                n, v = tok.split("*")
-                vals += [float(v)] * int(n)
+                star = tok.find("*")
+                n = parseInt(tok[:star], "pitch schedule repeat count")
+                if n <= 0: die(f"Pitch repeat count must be > 0 in '{tok}'.")
+                v = parseDouble(tok[star + 1:], "pitch schedule value")
+                vals += [v] * n
             else:
-                vals.append(float(tok))
+                vals.append(parseDouble(tok, "pitch schedule value"))
     if not vals: sys.exit("Empty pitch schedule.")
     if min(vals) <= 0: sys.exit("Pitch values must be > 0.")
     return vals
@@ -57,6 +101,7 @@ def parseSchedule(text):
 class Pitch:
     """Distance from turn k to turn k+1 (k = 0-based turn index within one coil)."""
     def __init__(self, a):
+        if a.pitchFactor <= 0: die("--pitch-factor must be > 0")
         if a.pitchFile:
             with open(a.pitchFile) as fh: self.vals = parseSchedule(fh.read())
             self.desc = f"schedule from {a.pitchFile} ({len(self.vals)} values)"
@@ -114,11 +159,17 @@ class GCode:
 def resolveClearance(a):
     """Clearance = wire surface -> needle centre. Auto: needle radius + gap."""
     warns = []
+    if a.needleD <= 0: die("--needle-d must be > 0")
+    if a.gap < 0: die("--gap must be >= 0")
     if a.clearance is None:
         a.clearance = a.needleD / 2 + a.gap
+    elif a.clearance <= 0: die("--clearance must be > 0")
     elif a.clearance < a.needleD / 2 + 0.05:
         warns.append(f"WARNING clearance {f3(a.clearance)} < needle radius {f3(a.needleD / 2)} - nozzle will rub the coil")
     if a.layerPitch is None: a.layerPitch = a.wire
+    if a.layerPitch <= 0: die("--layer-pitch must be > 0")
+    if a.tool < 0: die("--tool must be >= 0")
+    if a.pauseEvery < 0: die("--pause-every must be >= 0")
     return warns
 
 def pitchWarns(pitch, wire):
@@ -159,13 +210,20 @@ def lineOffsetPoly(poly, d):
     for i in range(n):
         (x1, y1), (x2, y2) = poly[i], poly[(i + 1) % n]
         dx, dy = x2 - x1, y2 - y1; L = math.hypot(dx, dy)
+        if L < 1e-12: die("Degenerate polygon edge in former geometry.")
         nx, ny = dy / L, -dx / L                     # outward normal for CCW
         lines.append(((x1 + nx * d, y1 + ny * d), (dx, dy)))
     for i in range(n):
         (p, r), (q, s) = lines[i - 1], lines[i]
         den = r[0] * s[1] - r[1] * s[0]
+        if abs(den) < 1e-12: die("Parallel adjacent edges in former geometry.")
         t = ((q[0] - p[0]) * s[1] - (q[1] - p[1]) * s[0]) / den
         out.append((p[0] + r[0] * t, p[1] + r[1] * t))
+    # an inward offset must not turn any edge around (corner radius too big for the former)
+    for i in range(n):
+        (ax, ay), (bx, by) = out[i], out[(i + 1) % n]
+        if (bx - ax) * lines[i][1][0] + (by - ay) * lines[i][1][1] <= 1e-9:
+            die("--corner-r is too large for the specified former dimensions.")
     return out
 
 def roundedOutline(core, R, segPer90):
@@ -227,16 +285,25 @@ def planAxial(a, pitch):
     return turns
 
 def genAxial(a):
+    if a.wire <= 0: die("--wire must be > 0")
+    if a.turns <= 0: die("--turns must be >= 1")
+    if a.feed <= 0: die("--feed must be > 0")
+    if a.segPer90 < 1: die("--seg-per-90 must be >= 1")
+    if a.cornerR < 0: die("--corner-r must be >= 0")
+    if not (0.0 <= a.stepZone <= 1.0): die("--step-zone must be 0..1")
     if a.shape == "trapezoid":
+        if a.wInner <= 0 or a.wOuter <= 0 or a.length <= 0: die("--w-inner, --w-outer, and --length must be > 0")
         h = a.length
         sharp = [(-a.wInner / 2, -h / 2), (a.wInner / 2, -h / 2),
                  (a.wOuter / 2, h / 2), (-a.wOuter / 2, h / 2)]          # CCW
         core = lineOffsetPoly(sharp, -a.cornerR)
     elif a.shape == "rect":
+        if a.wInner <= 0 or a.length <= 0: die("--w-inner and --length must be > 0")
         sharp = [(-a.wInner / 2, -a.length / 2), (a.wInner / 2, -a.length / 2),
                  (a.wInner / 2, a.length / 2), (-a.wInner / 2, a.length / 2)]
         core = lineOffsetPoly(sharp, -a.cornerR)
     else:  # round
+        if a.diameter <= 0: die("--diameter must be > 0")
         core = [(0.0, 0.0)]; a.cornerR = a.diameter / 2
 
     warns = resolveClearance(a)
@@ -267,8 +334,9 @@ def genAxial(a):
             loops[L] = (pts[0], loopWithZone(pts, a.stepZone if a.lay == "step" else 0.0))
         start, loop = loops[L]
         z0 = pos + a.lead * d
-        nxt = turns[j + 1] if j + 1 < len(turns) else (L, pos, d)
-        z1 = nxt[1] + a.lead * nxt[2]
+        # ramp Z only within a layer; the step onto the next layer happens at the start point
+        sameLayerNext = j + 1 < len(turns) and turns[j + 1][0] == L
+        z1 = turns[j + 1][1] + a.lead * turns[j + 1][2] if sameLayerNext else z0
         if j == 0:
             g.g0(x=start[0], y=start[1]); g.g0(z=z0 + 5)
             g.g1(start[0], start[1], z0)
@@ -310,8 +378,27 @@ def planRadial(a, pitch, wanted):
     return turns
 
 def genRadial(a):
-    teeth = [int(t) for t in a.teeth.split(",")] if a.teeth else list(range(1, a.slots + 1))
-    pattern = a.pattern.split(",")
+    if a.wire <= 0: die("--wire must be > 0")
+    if a.turns <= 0: die("--turns must be >= 1")
+    if a.slots < 2: die("--slots must be >= 2")
+    if a.toothW <= 0: die("--tooth-w must be > 0")
+    if a.stack <= 0: die("--stack must be > 0")
+    if a.rStart <= 0 or a.rEnd <= 0: die("--r-start and --r-end must be > 0")
+    if a.feed <= 0: die("--feed must be > 0")
+    if not a.teeth:
+        teeth = list(range(1, a.slots + 1))
+    else:
+        teeth = []
+        for tok in splitList(a.teeth):
+            t = parseInt(tok, "--teeth")
+            if t < 1 or t > a.slots: die(f"tooth index {t} out of range 1..{a.slots}")
+            teeth.append(t)
+        if not teeth: die("--teeth cannot be empty")
+    pattern = []
+    for tok in splitList(a.pattern):
+        if ("+" in tok) == ("-" in tok): die("--pattern entries must be '+' or '-'")
+        pattern.append(1 if "+" in tok else -1)
+    if not pattern: die("--pattern cannot be empty")
     rsign = 1 if a.rEnd > a.rStart else -1
 
     warns = resolveClearance(a)
@@ -352,7 +439,7 @@ def genRadial(a):
     rows = []
     for k, tooth in enumerate(teeth):
         theta = math.radians(a.angle0 + (tooth - 1) * 360.0 / a.slots)
-        sgn = 1 if pattern[k % len(pattern)].strip() == "+" else -1
+        sgn = pattern[k % len(pattern)]
         g.c(f"TOOTH {tooth}  angle {f3(math.degrees(theta))}  direction {'+' if sgn > 0 else '-'}")
 
         def geo(L):
@@ -389,14 +476,15 @@ def genRadial(a):
         rows += reportRows(tooth, turns, lines)
         # leave tooth: lift to crossover height
         rLast = turns[-1][1]
-        x, y = xy(theta, rLast, sgn * (a.toothW / 2 + a.clearance))
+        # stay on the outside of the finished coil while lifting, so the lead is not dragged across it
+        x, y = xy(theta, rLast, geo(turns[-1][0])[0])
         g.g1(x, y, a.crossZ)
         if a.separateCoils and k < len(teeth) - 1:
             g.g0(z=a.safeZ)
             g.c(f"TOOTH {tooth} DONE: TIE OFF FINISH LEAD, CUT, THEN CYCLE START"); g.raw("M0")
-        elif a.pauseBetween and k < len(teeth) - 1:
-            g.c("ROUTE / TAPE CROSSOVER WIRE, THEN CYCLE START"); g.raw("M0")
         elif k < len(teeth) - 1:
+            if a.pauseBetween:    # pause, then still follow the crossover arc
+                g.c("ROUTE / TAPE CROSSOVER WIRE, THEN CYCLE START"); g.raw("M0")
             nth = math.radians(a.angle0 + (teeth[k + 1] - 1) * 360.0 / a.slots)
             steps = max(2, int(abs(math.degrees(nth - theta)) / 10))
             for i in range(1, steps):
@@ -428,21 +516,21 @@ def main():
     sub = ap.add_subparsers(dest="mode", required=True)
 
     def common(p):
-        p.add_argument("--wire", type=float, default=0.5, help="wire diameter incl. enamel (mm)")
-        p.add_argument("--turns", type=int, default=60)
+        p.add_argument("--wire", type=finiteFloat, default=0.5, help="wire diameter incl. enamel (mm)")
+        p.add_argument("--turns", type=int32, default=60)
         p.add_argument("--pitch", default=None, help="turn pitch mm, or schedule '10*0.40,0.5,...'")
         p.add_argument("--pitch-file", default=None, help="file with a pitch schedule")
-        p.add_argument("--pitch-factor", type=float, default=1.05, help="default pitch = wire * factor")
-        p.add_argument("--layer-pitch", type=float, default=None, help="layer-to-layer distance (default = wire)")
-        p.add_argument("--lead", type=float, default=0.0, help="nozzle leads wire position by this (mm)")
-        p.add_argument("--needle-d", type=float, default=1.2, help="nozzle tip outer diameter (mm)")
-        p.add_argument("--gap", type=float, default=0.25, help="gap nozzle surface -> wire (auto clearance)")
-        p.add_argument("--clearance", type=float, default=None, help="wire surface -> needle centre (default needle-d/2 + gap)")
-        p.add_argument("--feed", type=float, default=600, help="winding feed mm/min")
-        p.add_argument("--safe-z", type=float, default=40)
-        p.add_argument("--tool", type=int, default=0, help="Mach4 tool number of the nozzle (emits G43 H#)")
-        p.add_argument("--reach", type=float, default=0, help="nozzle tip to holder-arm bottom (mm), 0 = no check")
-        p.add_argument("--pause-every", type=int, default=0, help="M0 every N turns for inspection")
+        p.add_argument("--pitch-factor", type=finiteFloat, default=1.05, help="default pitch = wire * factor")
+        p.add_argument("--layer-pitch", type=finiteFloat, default=None, help="layer-to-layer distance (default = wire)")
+        p.add_argument("--lead", type=finiteFloat, default=0.0, help="nozzle leads wire position by this (mm)")
+        p.add_argument("--needle-d", type=finiteFloat, default=1.2, help="nozzle tip outer diameter (mm)")
+        p.add_argument("--gap", type=finiteFloat, default=0.25, help="gap nozzle surface -> wire (auto clearance)")
+        p.add_argument("--clearance", type=finiteFloat, default=None, help="wire surface -> needle centre (default needle-d/2 + gap)")
+        p.add_argument("--feed", type=finiteFloat, default=600, help="winding feed mm/min")
+        p.add_argument("--safe-z", type=finiteFloat, default=40)
+        p.add_argument("--tool", type=int32, default=0, help="Mach4 tool number of the nozzle (emits G43 H#)")
+        p.add_argument("--reach", type=finiteFloat, default=0, help="nozzle tip to holder-arm bottom (mm), 0 = no check")
+        p.add_argument("--pause-every", type=int32, default=0, help="M0 every N turns for inspection")
         p.add_argument("--report", default=None, help="write per-turn CSV report")
         p.add_argument("-o", "--out", default="coil.tap")
         p.add_argument("--preview", help="save a 3D preview PNG")
@@ -450,39 +538,38 @@ def main():
     p = sub.add_parser("axial", help="air-core / bobbin coil on a fixed former (trapezoid, rect, round)")
     common(p)
     p.add_argument("--shape", choices=["trapezoid", "rect", "round"], default="trapezoid")
-    p.add_argument("--w-inner", type=float, default=12, help="trapezoid narrow-end width / rect width")
-    p.add_argument("--w-outer", type=float, default=24, help="trapezoid wide-end width")
-    p.add_argument("--length", type=float, default=30, help="radial length of trapezoid / rect length")
-    p.add_argument("--diameter", type=float, default=20, help="round former diameter")
-    p.add_argument("--corner-r", type=float, default=3, help="former corner radius")
-    p.add_argument("--height", type=float, default=8, help="axial winding window height (Z)")
+    p.add_argument("--w-inner", type=finiteFloat, default=12, help="trapezoid narrow-end width / rect width")
+    p.add_argument("--w-outer", type=finiteFloat, default=24, help="trapezoid wide-end width")
+    p.add_argument("--length", type=finiteFloat, default=30, help="radial length of trapezoid / rect length")
+    p.add_argument("--diameter", type=finiteFloat, default=20, help="round former diameter")
+    p.add_argument("--corner-r", type=finiteFloat, default=3, help="former corner radius")
+    p.add_argument("--height", type=finiteFloat, default=8, help="axial winding window height (Z)")
     p.add_argument("--direction", choices=["cw", "ccw"], default="ccw")
-    p.add_argument("--flange", type=float, default=2, help="former top flange thickness above window")
+    p.add_argument("--flange", type=finiteFloat, default=2, help="former top flange thickness above window")
     p.add_argument("--lay", choices=["step", "helical"], default="step", help="flat turns + crossover, or helix")
-    p.add_argument("--step-zone", type=float, default=0.1, help="crossover zone as fraction of a turn (step lay)")
-    p.add_argument("--seg-per-90", type=int, default=8, help="line segments per 90 deg of corner arc")
+    p.add_argument("--step-zone", type=finiteFloat, default=0.1, help="crossover zone as fraction of a turn (step lay)")
+    p.add_argument("--seg-per-90", type=int32, default=8, help="line segments per 90 deg of corner arc")
     p.add_argument("--path-mode", choices=["exact", "blend"], default="blend", help="G61 exact stop or G64 blending")
 
     p = sub.add_parser("radial", help="concentrated coils wound directly on stator teeth")
     common(p)
-    p.add_argument("--slots", type=int, default=12)
+    p.add_argument("--slots", type=int32, default=12)
     p.add_argument("--teeth", default="", help="teeth to wind, e.g. 1,4,7,10 (default all)")
     p.add_argument("--pattern", default="+,-", help="coil direction per wound tooth, cycled")
-    p.add_argument("--tooth-w", type=float, default=5, help="tooth width (mm)")
-    p.add_argument("--stack", type=float, default=20, help="lamination stack length (mm)")
-    p.add_argument("--r-start", type=float, default=16, help="first wire-centre radius (yoke side)")
-    p.add_argument("--r-end", type=float, default=28, help="last wire-centre radius (tip side)")
-    p.add_argument("--r-cross", type=float, default=None, help="radius for crossover path (default 3 mm yoke-side of r-start)")
-    p.add_argument("--cross-z", type=float, default=None, help="Z for crossover moves (default just above end turns)")
-    p.add_argument("--z-gap", type=float, default=0.5, help="nozzle tip to end-turn gap above/below the stack")
+    p.add_argument("--tooth-w", type=finiteFloat, default=5, help="tooth width (mm)")
+    p.add_argument("--stack", type=finiteFloat, default=20, help="lamination stack length (mm)")
+    p.add_argument("--r-start", type=finiteFloat, default=16, help="first wire-centre radius (yoke side)")
+    p.add_argument("--r-end", type=finiteFloat, default=28, help="last wire-centre radius (tip side)")
+    p.add_argument("--r-cross", type=finiteFloat, default=None, help="radius for crossover path (default 3 mm yoke-side of r-start)")
+    p.add_argument("--cross-z", type=finiteFloat, default=None, help="Z for crossover moves (default just above end turns)")
+    p.add_argument("--z-gap", type=finiteFloat, default=0.5, help="nozzle tip to end-turn gap above/below the stack")
     p.add_argument("--path-mode", choices=["exact", "blend"], default="exact", help="G61 exact stop or G64 blending")
     p.add_argument("--separate-coils", action="store_true", help="each tooth gets its own start/finish leads (no crossovers)")
-    p.add_argument("--angle0", type=float, default=0, help="angle of tooth 1 (deg, from +X)")
+    p.add_argument("--angle0", type=finiteFloat, default=0, help="angle of tooth 1 (deg, from +X)")
     p.add_argument("--pause-between", action="store_true", help="M0 between teeth")
-    p.add_argument("--endcap", type=float, default=0, help="end-cap insulator height above stack (mm)")
+    p.add_argument("--endcap", type=finiteFloat, default=0, help="end-cap insulator height above stack (mm)")
 
     a = argparse.Namespace(**{toCamel(k): v for k, v in vars(ap.parse_args()).items()})
-    if a.mode == "axial" and not (0.0 <= a.stepZone <= 1.0): sys.exit("--step-zone must be 0..1")
     g, rows = genAxial(a) if a.mode == "axial" else genRadial(a)
     g.save(a.out)
     print(f"Wrote {a.out}: {len(g.lines)} lines")

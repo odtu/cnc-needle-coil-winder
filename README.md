@@ -21,6 +21,7 @@ The spindle stays locked. A ruby-tipped winding nozzle is clamped to the spindle
 | `docs/Needle_Winding_System_Guide.md` | **Full guide**: how the apparatus and the generator work |
 | `cad/` | Fusion exports of the winding apparatus (see `cad/README.md`) |
 | `tests/parity_test.py` | Checks the Python and C++ generators produce identical output |
+| `gui/` | Windows interface for the C++ generator (axial mode); see `gui/README.md` |
 
 ## Quick start
 
@@ -43,6 +44,8 @@ Run either with `axial --help` or `radial --help` for every option. The main fea
 - **Layer pitch, lay pattern and lead.** Set the distance between layers (`--layer-pitch`), choose a flat "step" lay or a helix (`--lay step|helical`), and compensate for wire lag (`--lead`).
 - **Stepped layers in radial mode.** The coil follows the widening slot, and the program reports how many turns fit beside the nozzle.
 - **Safety and calibration aids.** Holder-reach and nozzle-clearance checks, per-turn CSV reports, inspection pauses, and Mach4 tool-length offsets for each nozzle.
+
+**Windows interface:** double-click `gui\build.bat`, then start `build\coilWinderGui.exe` (axial mode only). See `gui/README.md`.
 
 ## Safety
 

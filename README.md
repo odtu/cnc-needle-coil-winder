@@ -16,7 +16,7 @@ The spindle stays locked. A ruby-tipped winding nozzle is clamped to the spindle
 | `generator/coil_gcode.py` | G-code generator, Python 3 |
 | `generator/coil_gcode.cpp` | Same generator in C++17, byte-identical output |
 | `generator/spacing_example.txt` | Example per-turn pitch schedule |
-| `generator/legacy/` | Generator v1 (superseded, kept for reference; also git tag `generator-v1`) |
+| `generator/legacy/` | Generator v1 and the contributed `coil_gcode_fixed.cpp` that v2 was merged from (superseded, kept for reference; also git tag `generator-v1`) |
 | `examples/` | Example `.tap` programs and their per-turn CSV reports |
 | `docs/Needle_Winding_System_Guide.md` | **Full guide**: how the apparatus and the generator work |
 | `cad/` | Fusion exports of the winding apparatus (see `cad/README.md`) |

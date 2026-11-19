@@ -424,7 +424,8 @@ Turns spaced wider than the wire diameter can slip, because nothing holds them i
 | `examples/example_axial_small_trapezoid.tap` and `_turns.csv` | Example axial program and its turn report |
 | `examples/example_radial_5010_phaseA.tap` and `_turns.csv` | Example radial program (phase A) and its turn report |
 | `docs/images/` | Path previews |
-| `generator/legacy/` | Generator v1, kept for reference (also git tag `generator-v1`) |
+| `generator/legacy/` | Generator v1 and the contributed `coil_gcode_fixed.cpp` that v2 was merged from, kept for reference (also git tag `generator-v1`) |
+| `gui/` | Windows interface for the C++ generator (axial mode); see `gui/README.md` |
 | `tests/parity_test.py` | Builds the C++ generator and checks it against the Python one: 13 output configurations plus 21 invalid inputs. Run it after every generator change |
 | `cad/` | Fusion archive, STEP exports and the earlier concept models (see `cad/README.md`) |
 

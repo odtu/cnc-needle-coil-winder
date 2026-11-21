@@ -19,6 +19,7 @@ The spindle stays locked. A ruby-tipped winding nozzle is clamped to the spindle
 | `generator/legacy/` | Generator v1 and the contributed `coil_gcode_fixed.cpp` that v2 was merged from (superseded, kept for reference; also git tag `generator-v1`) |
 | `examples/` | Example `.tap` programs and their per-turn CSV reports |
 | `docs/Needle_Winding_System_Guide.md` | **Full guide**: how the apparatus and the generator work |
+| [`docs/User_Manual.md`](docs/User_Manual.md) | **User manual** for operators: setting up and running a winding job |
 | `cad/` | Fusion exports of the winding apparatus (see `cad/README.md`) |
 | `tests/parity_test.py` | Checks the Python and C++ generators produce identical output |
 | `gui/` | Windows interface for the C++ generator (axial mode); see `gui/README.md` |
@@ -45,7 +46,7 @@ Run either with `axial --help` or `radial --help` for every option. The main fea
 - **Stepped layers in radial mode.** The coil follows the widening slot, and the program reports how many turns fit beside the nozzle.
 - **Safety and calibration aids.** Holder-reach and nozzle-clearance checks, per-turn CSV reports, inspection pauses, and Mach4 tool-length offsets for each nozzle.
 
-**Windows interface:** double-click `gui\build.bat`, then start `build\coilWinderGui.exe` (axial mode only). See `gui/README.md`.
+**Windows interface:** double-click `gui\build.bat`, then start `build\coilWinderGui.exe` (axial mode only). See `gui/README.md` and the operator [User Manual](docs/User_Manual.md).
 
 ## Safety
 

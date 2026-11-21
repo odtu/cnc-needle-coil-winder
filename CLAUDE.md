@@ -1,0 +1,72 @@
+# CLAUDE.md - coilWinder
+
+Needle winding of motor coils on a 3-axis CNC mill (Mach4), for the small axial- and radial-flux
+motors of a university research group's robotic actuators. Private repository, internal research
+use (see LICENSE). The spindle is locked; a ruby winding nozzle clamped to the spindle nose is moved
+by X/Y/Z around a fixed former. A G-code generator turns coil dimensions into Mach4 programs.
+
+## Layout
+
+- `generator/coil_gcode.py` and `generator/coil_gcode.cpp` - the generator (v2), Python and C++
+  twins with **byte-identical output**. `generator/legacy/` keeps v1 and the contributed
+  `coil_gcode_fixed.cpp` that v2 was merged from (git tag `generator-v1` = last v1 commit).
+- `gui/coilWinderGui.cpp` - Win32 interface (axial mode only). It runs `build/coil_gcode.exe`;
+  it must not contain its own copy of the winding algorithms.
+- `tests/parity_test.py` - Python vs C++: 13 output configurations + 21 invalid inputs (34 checks).
+- `tests/collision_sim.py` - sweeps the v3 nozzle head along a program against the v3 fixtures and
+  the growing coil (needs `pip install trimesh manifold3d python-fcl shapely mapbox_earcut rtree`).
+- `docs/Needle_Winding_System_Guide.md` (design + generator), `docs/User_Manual.md` (operators).
+- `examples/` - example programs and turn reports. `cad/` - Fusion/STEP snapshots.
+- `build/` - build output, git-ignored.
+
+## Commands (Windows, repo root)
+
+- Build both programs and run the parity test: `gui\build.bat nopause`
+  (finds MSVC via vswhere; Visual Studio 2022 is installed on the lab PC).
+- Parity test alone: `python tests\parity_test.py --cpp build\coil_gcode.exe` -> must print 34/34.
+- Python generator: `python generator\coil_gcode.py axial --help`.
+
+## Rules for every change
+
+1. **Python and C++ generators stay byte-identical.** Any generator change goes into both, then
+   run the parity test (34/34) before committing. Add a parity configuration for new options.
+2. **Never change G-code output by accident.** For refactors, compare old/new output on all
+   parity configurations. Regenerate `examples/` only for intended behaviour changes.
+3. **Code identifiers are camelCase** (types PascalCase). Command-line flags stay kebab-case
+   (`--w-inner`), CSV report columns and Fusion parameter names stay as they are.
+4. **Keep old versions**: superseded generator versions go to `generator/legacy/` and/or a git tag.
+5. Keep source and docs **ASCII-only** where practical.
+6. Commit with clear, detailed messages (what changed, why, how it was verified). The owner
+   pushes from GitHub Desktop.
+7. Write everything directly into this repository.
+
+## Safety-critical knowledge
+
+- **Radial (stator-tooth) mode is physically unsafe with the current apparatus.** The nozzle is
+  vertical and its body extends 48 mm above the tip; passing under a tooth drives the 10 mm tip tube
+  through the stator (found with the collision simulator: 9.15 mm into the tooth on line 27 of the
+  example program). Do not run or recommend radial programs. The CLI still generates them; locking
+  the radial mode (refuse with an explanation) has been proposed but not done yet.
+- Axial mode was verified by simulation on the v3 former: no contact; nozzle-to-wire gap 0.23 mm;
+  the bottom turns run only **0.25 mm above the lower flange**, so Z0 must be set to +/- 0.2 mm.
+- The program contains M5 but operators must also lock out the spindle physically.
+
+## CAD (Autodesk Fusion)
+
+Cloud project `Coil_Winding_System > Needle Winding Apparatus v3`: every part is a Part design,
+assembled in Assembly designs (NWA3-000 top, 100 nozzle head, 200 axial fixture, 300 outrunner,
+400 inrunner); 46 parts, 42 joints, zero interferences. Fully parametric (user parameters, fully
+constrained sketches): 101 holder arm, 103 nozzle sleeve, 201 fixture plate, 203/204/205 former
+(former parameters are duplicated across the three former parts). Not yet parametric: mandrel,
+bore sleeve, OD clamp ring, head bracket. The Fusion MCP connector can drive Fusion; large scripts
+(> ~6 KB) through it time out, and non-ASCII characters in scripts get garbled.
+
+## Open items
+
+- Real nozzle measurements (shank, tip OD, bore, length) and the group's stator dimensions are
+  still to come; the model and defaults use placeholders (1.6 mm tip, 32 mm reach).
+- Radial mode redesign. Preferred option: horizontal (radial) nozzle plus a manual index plate for
+  the stator; alternative: wind coils on formers (axial mode) for open-slot/segmented stators.
+- Lock the radial mode in both generators until the redesign (needs owner approval).
+- Make the mandrel, bore sleeve and OD clamp ring parametric.
+- Optional: VS Code build task (Ctrl+Shift+B) for `gui\build.bat`.

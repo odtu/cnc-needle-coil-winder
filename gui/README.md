@@ -27,3 +27,5 @@ against the Python one (`tests\parity_test.py`). Both programs must stay in the 
 
 Before running a program on the machine, follow section 5 of `docs/Needle_Winding_System_Guide.md`
 (spindle locked out, work zero with the nozzle tip, air run first).
+
+For the full operator workflow, see the [User Manual](../docs/User_Manual.md).

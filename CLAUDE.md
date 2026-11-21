@@ -16,6 +16,9 @@ by X/Y/Z around a fixed former. A G-code generator turns coil dimensions into Ma
 - `tests/collision_sim.py` - sweeps the v3 nozzle head along a program against the v3 fixtures and
   the growing coil (needs `pip install trimesh manifold3d python-fcl shapely mapbox_earcut rtree`).
 - `docs/Needle_Winding_System_Guide.md` (design + generator), `docs/User_Manual.md` (operators).
+- `docs/Manual_Winder_MW1.md` - the short-term hand-cranked winder (MW1) for the same coils: base
+  unit + Kit A (axial former) + Kit B (outrunner tooth indexer). CAD in Fusion folder
+  `Manual Winder MW1` (direct-modelling design, not parametric) and `cad/manual_winder_mw1/`.
 - `examples/` - example programs and turn reports. `cad/` - Fusion/STEP snapshots.
 - `build/` - build output, git-ignored.
 

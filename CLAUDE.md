@@ -22,7 +22,9 @@ by X/Y/Z around a fixed former. A G-code generator turns coil dimensions into Ma
 ## Commands (Windows, repo root)
 
 - Build both programs and run the parity test: `gui\build.bat nopause`
-  (finds MSVC via vswhere; Visual Studio 2022 is installed on the lab PC).
+  (finds MSVC via vswhere; Visual Studio 18 Community is installed on the lab PC). A
+  "'vswhere.exe' is not recognized" line from vcvars64/VsDevCmd is harmless: it appears when
+  NoDefaultCurrentDirectoryInExePath=1 is set (as in Claude Code's shell) and the build still works.
 - Parity test alone: `python tests\parity_test.py --cpp build\coil_gcode.exe` -> must print 34/34.
 - Python generator: `python generator\coil_gcode.py axial --help`.
 

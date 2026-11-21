@@ -42,8 +42,9 @@ by X/Y/Z around a fixed former. A G-code generator turns coil dimensions into Ma
    (`--w-inner`), CSV report columns and Fusion parameter names stay as they are.
 4. **Keep old versions**: superseded generator versions go to `generator/legacy/` and/or a git tag.
 5. Keep source and docs **ASCII-only** where practical.
-6. Commit with clear, detailed messages (what changed, why, how it was verified). The owner
-   pushes from GitHub Desktop.
+6. **Commit and push** every finished change to `origin/main`, with clear, detailed messages
+   (what changed, why, how it was verified). No need to ask first: the owner reverts on GitHub
+   if needed. Still never force-push or rewrite pushed history.
 7. Write everything directly into this repository.
 
 ## Safety-critical knowledge
@@ -58,6 +59,13 @@ by X/Y/Z around a fixed former. A G-code generator turns coil dimensions into Ma
 - The program contains M5 but operators must also lock out the spindle physically.
 
 ## CAD (Autodesk Fusion)
+
+**No hybrid designs.** Model every new design parametrically from the first feature: named user
+parameters, fully constrained sketches, extrude/revolve features on the timeline, and joints
+between components (one grounded base per assembly). Never build with direct modelling,
+temporary B-rep bodies or base features and convert to parametric afterwards - that is a mess to
+work with. Applies to quick concepts too (less detail, same method). MW1 was built that way before
+this rule and stays as it is for now.
 
 Cloud project `Coil_Winding_System > Needle Winding Apparatus v3`: every part is a Part design,
 assembled in Assembly designs (NWA3-000 top, 100 nozzle head, 200 axial fixture, 300 outrunner,

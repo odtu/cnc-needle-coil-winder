@@ -107,8 +107,9 @@ radius is about 25 mm (stator half-OD).
   blocks (check swing < 55 mm).
 - Real stator bore and slot-opening dimensions set the bore sleeve and confirm that the wire passes
   the tooth shoes.
-- The model is a **direct-modelling** design (no timeline, not parametric), built quickly for this
-  first version. Make the former and the bore sleeve parametric before making many sizes.
+- The part geometry is **not parametric**: each part is a fixed base feature (no user parameters or
+  sketches), built quickly for this first version. Make the former and the bore sleeve parametric
+  before making many sizes.
 - The core's 1 deg release taper is not modelled (straight core in CAD).
 
 ## 8. CAD
@@ -117,7 +118,29 @@ Fusion: project `Coil_Winding_System`, folder `Manual Winder MW1`, design
 `MW1-000 Manual Coil Winder` (master copy). Snapshots in `cad/manual_winder_mw1/` (`.f3d` and
 STEP). Each part is its own component; Kit A (`MW1-100`) and Kit B (`MW1-200`) are sub-assemblies.
 In the saved design Kit A is mounted on the hub and Kit B sits on the bench in front of the
-machine; set the Kit B occurrence back to the identity position to see it mounted.
+machine.
+
+**Constraints** (parametric design, as in v3): one grounded base per assembly, `MW1-001` for the
+machine and `MW1-201` (fork bracket) for Kit B. Every other part is jointed to its neighbour with an
+as-built joint, 51 in total:
+
+| Joint | Type | Limits |
+|---|---|---|
+| Spindle in bearing block 2 | Revolute about X | - |
+| Crank handle on the hand wheel | Revolute | - |
+| Lead screw in rail end block 1 | Revolute about X | - |
+| Spool on the spool holder | Revolute about Z | - |
+| Index plate on the arbor (Kit B) | Revolute about the arbor | - |
+| Carriage on guide rod 1 | Slider along X | -4 to +40 mm |
+| Guide arm on the carriage | Slider along Y | -30 to +3 mm (negative = away from the axis) |
+| Brake screw in the brake post | Slider along Y | +/-0.5 mm |
+| All other parts | Rigid | - |
+
+A motion link couples the lead screw to the carriage: **1 revolution = 1 mm**, so dragging the
+dial or the carriage in Fusion moves the other. Turning the spindle turns the hub, the hand wheel,
+the coupling and the mounted Kit A. To mount Kit B in the model: unground `MW1-201`, suppress or
+remove Kit A's joint to the hub (`MW1-101 > MW1-007`), and add a rigid joint from `MW1-201` to the
+hub face.
 
 Part numbers: `0xx` base unit, `1xx` Kit A, `2xx` Kit B, `9xx` stock hardware and example
 workpieces (608 bearings, collar, coupling, LM8UU, nut, screws, spool, example coils and stator).

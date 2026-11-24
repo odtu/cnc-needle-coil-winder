@@ -88,6 +88,13 @@ clamp (6 mm shank, no sleeve), `105` bought U623ZZ pulley + `118` printed spacer
 (14 parts, 13 joints): aluminium plate `201` with holes only, printed nest `203` located by a D6
 dowel `207`, 2 off-centre ejector holes. Print-fit values are user parameters (`clr`, `mag_d`,
 bores, insert holes). Set `hous_d` in `101` to the measured housing before printing.
+`NWA5-300` wire supply stand (beside the mill, not in the top assembly's machine frame): printed
+base `301` with spool post, 2020 pole `302` + boom `303`, printed corner block `304`, 2 sliding
+eyelet holders `305` (slider joints), example spool `306`; the boom-end eyelet sits above the
+tensioner. `cad/v5/` also has a self-contained `.f3d` (links broken in a temporary copy, never
+saved). Save Fusion documents by reference, never via `app.activeDocument` across script calls
+(the user may have another design open): that once saved MW1 as `NWA5-300`, now renamed
+`ZZ accidental copy of MW1-000 - not part of v5` in the v5 folder (Fusion would not delete it).
 
 Previous: `Coil_Winding_System > Needle Winding Apparatus v4` (part numbers `NWA4-`): 26
 designs, all parametric (no base features, 64 fully constrained sketches, 217 user parameters).

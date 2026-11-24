@@ -4,9 +4,10 @@
 
 | File | Use |
 |---|---|
-| `v5/print/*.stl` | The six printed parts (PETG): head frame, nozzle clamp, tensioner body, pressure plate, pulley spacer, core nest. Orientation in section 3.0 of the guide |
+| `v5/NWA5-000 Needle Winding Apparatus v5 (self-contained).f3d` | Complete v5 model (head, core fixture, wire supply stand) in one Fusion file with parameters, sketches and joints; links to the separate designs are broken in this copy so it opens anywhere: **File › Open › Open from my computer** |
+| `v5/print/*.stl` | The nine printed parts (PETG): head frame, nozzle clamp, tensioner body, pressure plate, pulley spacer, core nest, stand base, corner block, eyelet holder (print two). Orientation in section 3.0 of the guide |
 | `v5/NWA5-000 Needle Winding Apparatus Top Assembly.step` | Whole v5 assembly as STEP |
-| `v5/parts/*.step` | All 25 v5 part designs as STEP (plate drawing, CAM) |
+| `v5/parts/*.step` | All 31 v5 part designs as STEP (plate drawing, CAM) |
 
 Previous apparatus, **v4** (`Needle Winding Apparatus v4`, milled parts):
 

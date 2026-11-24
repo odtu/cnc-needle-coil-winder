@@ -63,6 +63,20 @@ a felt-pad tensioner sets the tension, and the motor core is held in a magnetic 
 | Core nest | Milled, spigot underneath | **Printed**, no spigot (it would need supports): located by a D6 steel dowel (`207`) in the plate and the D3 dowel; 2 off-centre ejector holes |
 | Fixture plate | Milled pockets/slots | **Aluminium, holes only** (`201`): drilled and tapped in one setup on the mill |
 
+**Wire supply (`NWA5-300`).** The spool does not ride on the head (its weight would load the printed
+frame and shake it at every corner). It sits on a **spool stand beside the mill**: a printed base
+(`301`, screw or clamp it to the bench) with a 15 mm spool post, a vertical 2020 aluminium pole
+(`302`, 750 mm), a printed corner block (`304`) and a horizontal 2020 boom (`303`, 300 mm). Two
+printed **eyelet holders** (`305`) slide on the boom and carry ceramic eyelets: one on the spool
+axis, so the wire comes off over the end of the stationary spool, and one at the boom end,
+**directly above the tensioner's entry eyelet** (about 620 mm drop in the model). Wire path: spool >
+eyelet A > eyelet B > felt tensioner > guide pulley > nozzle. With the long drop, head travel barely
+changes the wire angle, and the felt tensioner sets the tension. On a mill whose table moves in X/Y,
+the stand stands still relative to the head; only Z changes the drop. Pole height, boom length and
+eyelet positions are parameters: set them so eyelet B sits above the tensioner on your machine.
+
+![Wire supply stand](images/v5_wire_supply.png)
+
 **Parts and how they are made**
 
 | Part | Make |
@@ -72,8 +86,9 @@ a felt-pad tensioner sets the tension, and the motor core is held in a magnetic 
 | `107` Tensioner body, `108` pressure plate | Print, PETG (body: back face down, cavity up) |
 | `118` Pulley spacer | Print, PETG |
 | `203` Core nest | Print, PETG, bottom face down. Press and glue the magnets |
+| `301` Stand base, `304` corner block, `305` eyelet holders (x2) | Print, PETG (base flat; corner block with the pole socket down, one 20 mm bridge; eyelet holders standing on an end) |
 | `201` Fixture plate | Aluminium 120 x 120 x 12: drill, ream the D6 centre hole, tap 2 x M4 |
-| Bought | U623ZZ pulley, ceramic eyelets, felt, 4 x D6 x 3 N52 magnets, D6 x 12 and D3 x 8 dowels, M3/M4 heat-set inserts, M3/M4/M5 screws and nuts, M4 thumbscrew, the nozzle |
+| Bought | 2020 extrusions 750 + 300 mm, M5 heat-set inserts and screws for the stand, U623ZZ pulley, ceramic eyelets, felt, 4 x D6 x 3 N52 magnets, D6 x 12 and D3 x 8 dowels, M3/M4 heat-set inserts, M3/M4/M5 screws and nuts, M4 thumbscrew, the nozzle |
 
 Print settings (PETG): 0.2 mm layers, **5 perimeters, 40-50 % gyroid infill** for `101` and `102`
 (stiffness), 3 perimeters elsewhere. Every print-fit dimension is a user parameter (bores, insert
@@ -98,8 +113,9 @@ parameters). Head 24 parts / 23 joints, fixture 14 parts / 13 joints, one ground
 and both sides of the core. Collision sweep (`tests/collision_sim.py`, default `--apparatus v5`) on
 the example program: no contact; nozzle 0.25 mm above the core's base shoe, 0.75 mm above the nest,
 0.90 mm from the tooth, 0.220 mm from the wire already wound; the head frame passes 8.6 mm from an
-anchor post. Snapshots: `cad/v5/` (STEP of the assembly and every part, STL of the printed parts in
-`cad/v5/print/`).
+anchor post. The wire stand adds 0 interferences. Snapshots: `cad/v5/` (STEP of the assembly and every
+part, STL of the printed parts in `cad/v5/print/`, and a self-contained `.f3d` of the whole v5 model
+that opens without access to the Fusion project).
 
 ### 3.0.1 Version 4 (previous)
 

@@ -196,7 +196,8 @@ The program header (top of the `.tap` file and the message box) repeats these in
 
 ### 7.4 Threading the wire
 
-Spool (off the machine, fed from above) > down through the **felt tensioner** (top eyelet,
+Spool on the **spool stand** beside the mill > up through **eyelet A** (on the boom, above the
+spool) > along the boom to **eyelet B** (above the head) > down through the **felt tensioner** (top eyelet,
 between the two felt pads, bottom eyelet) > over the **guide pulley** > down through the
 **nozzle**. Start with the tensioner's thumbscrew only lightly tightened.
 

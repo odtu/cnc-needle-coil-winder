@@ -2,8 +2,9 @@
 collision_sim.py - sweep the nozzle head along a generated program and check clearances against
 the fixtures (static) and the wire already wound (growing, from the generator's turn report).
 
---apparatus v4 (default): v4 head (arm hung from the housing clamp, felt tensioner) over the v4
-axial core fixture (core nest + motor core with base shoe). --apparatus v3: the v3 head and the v3
+--apparatus v5 (default): printable v5 head (one printed frame on the housing clamp, spindle axis at
+X = 60) over the v5 core fixture. --apparatus v4: v4 head (arm hung from the housing clamp, felt
+tensioner) over the v4 axial core fixture (core nest + motor core with base shoe). --apparatus v3: the v3 head and the v3
 axial former / outrunner / inrunner fixtures.
 
 All dimensions are the ones used to build the Fusion parts. Work frame = G54 (nozzle tip).
@@ -95,6 +96,26 @@ def nozzleHeadV4(needleD=1.6, tubeLen=10.0):
     })
     return p
 
+# ------------------------------------------------------------------ v5 nozzle head (printable; frame: nozzle tip at origin)
+def nozzleHeadV5(needleD=1.6, tubeLen=10.0):
+    """v5: one printed head frame (clamp ring on the housing, pillar, rear web), printed nozzle clamp,
+    U623 pulley, felt tensioner. Spindle axis at X = 60 (NWA5-101)."""
+    v3 = nozzleHead(needleD, tubeLen)
+    p = {k: v3[k] for k in ('nozzle tip tube', 'nozzle cone', 'nozzle shank')}
+    p.update({
+        'nozzle clamp': box(-11, -9, 32, 6, 9, 48),
+        'pinch screw head + nut': union([cyl((-7, -12, 44), (-7, -9, 44), 2.75), cyl((-7, 9, 44), (-7, 11.4, 44), 2.75)]),
+        'clamp screw heads': union([cyl((-8, -6, 36), (-4, -6, 36), 3.5), cyl((-8, 6, 36), (-4, 6, 36), 3.5)]),
+        'guide pulley + screw head': union([cyl((-6, -2, 56), (-6, 2, 56), 6), cyl((-6, -5, 56), (-6, -2, 56), 2.75)]),
+        'collet nut / spindle': union([cyl((60, 0, 61), (60, 0, 81), 16), cyl((60, 0, 81), (60, 0, 180), 32.5)]),
+        'head frame': union([annulus(60, 0, 85, 115, 32.5, 42.5), box(100.5, -12, 85, 116.5, 12, 115), box(6, -20, 32, 26, 20, 115),
+                             box(-66, 10, 75, 6, 15, 115), box(-14, 10, 48, 6, 15, 75)]),
+        'ring clamp screws + nuts': union([cyl((108.5, -17, z), (108.5, 16, z), 4.25) for z in (93, 107)]),
+        'felt tensioner': union([box(-64, -6, 81, -46, 10, 113), cyl((-72, 0, 97), (-57.5, 0, 97), 2), cyl((-78, 0, 97), (-72, 0, 97), 6),
+                                 cyl((-48, -9, 89), (-48, -6, 89), 2.75), cyl((-48, -9, 105), (-48, -6, 105), 2.75)]),
+    })
+    return p
+
 # ------------------------------------------------------------------ v3 fixtures (fixture frame: plate bottom z = 0)
 TRAP = Polygon([(-6, -15), (6, -15), (12, 15), (-12, 15)])
 
@@ -120,6 +141,12 @@ def coreFixtureV4():
               'core base shoe': prism(sharp.buffer(3 + 2, quad_segs=16), 16.5, 19.5),
               'core tooth': prism(sharp.buffer(3, quad_segs=16), 19.5, 27.5)})
     return p, 19.5        # Z0 = top of the core's base shoe (window bottom)
+
+def coreFixtureV5():
+    """v5 axial core fixture (NWA5-200): printed nest (pocket clearance 0.2), same core and Z0 as v4."""
+    p, z0 = coreFixtureV4()
+    p['core nest'] = prism(TRAP.buffer(-3).buffer(3 + 2 + 0.2 + 11, quad_segs=16), 12, 19)
+    return p, z0
 
 def outrunnerFixture():
     p = plateAndPosts()
@@ -225,7 +252,7 @@ def simulate(name, gcode, report, fixture, needleD, wire, lp, mode, radialArgs=N
     parts, z0 = fixture
     pts, kinds = readPath(gcode, step)
     lines = lineIndexPerSample(gcode, step)
-    head = nozzleHeadV4(needleD) if apparatus == 'v4' else nozzleHead(needleD)
+    head = {'v5': nozzleHeadV5, 'v4': nozzleHeadV4}.get(apparatus, nozzleHead)(needleD)
     # --- static: FCL distance, head parts vs fixture parts, broad-phase by AABB
     fixObjs = {}
     for k, m in parts.items():
@@ -291,24 +318,24 @@ def main():
                     help="v4: axial only (core nest + motor core). v3: axial former, outrunner or inrunner stator")
     ap.add_argument("program", help=".tap file")
     ap.add_argument("report", help="matching _turns.csv report")
-    ap.add_argument("--apparatus", choices=["v4", "v3"], default="v4", help="apparatus version (default v4)")
+    ap.add_argument("--apparatus", choices=["v5", "v4", "v3"], default="v5", help="apparatus version (default v5)")
     ap.add_argument("--wire", type=float, required=True)
     ap.add_argument("--needle-d", type=float, required=True, help="nozzle tip outer diameter")
     ap.add_argument("--layer-pitch", type=float, default=None, help="default = wire")
     ap.add_argument("--w-inner", type=float, default=None, help="former as given to the generator (axial); "
-                    "default v4: 12.4 (example core + 0.2 mm liner), v3: 12")
-    ap.add_argument("--w-outer", type=float, default=None, help="default v4: 24.4, v3: 24")
-    ap.add_argument("--length", type=float, default=None, help="default v4: 30.4, v3: 30")
-    ap.add_argument("--corner-r", type=float, default=None, help="default v4: 3.2, v3: 3")
+                    "default v4/v5: 12.4 (example core + 0.2 mm liner), v3: 12")
+    ap.add_argument("--w-outer", type=float, default=None, help="default v4/v5: 24.4, v3: 24")
+    ap.add_argument("--length", type=float, default=None, help="default v4/v5: 30.4, v3: 30")
+    ap.add_argument("--corner-r", type=float, default=None, help="default v4/v5: 3.2, v3: 3")
     ap.add_argument("--slots", type=int, default=12); ap.add_argument("--tooth-w", type=float, default=4)
     ap.add_argument("--stack", type=float, default=10)
     a = ap.parse_args()
     lp = a.layer_pitch or a.wire
-    if a.apparatus == "v4" and a.fixture != "axial":
-        ap.error("v4 has no radial fixtures (radial winding is shelved); use --apparatus v3 for outrunner/inrunner")
-    d = (12.4, 24.4, 30.4, 3.2) if a.apparatus == "v4" else (12.0, 24.0, 30.0, 3.0)
+    if a.apparatus in ("v4", "v5") and a.fixture != "axial":
+        ap.error(f"{a.apparatus} has no radial fixtures (radial winding is shelved); use --apparatus v3 for outrunner/inrunner")
+    d = (12.0, 24.0, 30.0, 3.0) if a.apparatus == "v3" else (12.4, 24.4, 30.4, 3.2)
     wi, wo, ln, cr = [v if v is not None else dv for v, dv in zip((a.w_inner, a.w_outer, a.length, a.corner_r), d)]
-    fixtures = {"axial": coreFixtureV4 if a.apparatus == "v4" else axialFixture,
+    fixtures = {"axial": {"v5": coreFixtureV5, "v4": coreFixtureV4}.get(a.apparatus, axialFixture),
                 "outrunner": outrunnerFixture, "inrunner": inrunnerFixture}
     fix = fixtures[a.fixture]()
     mode = "axial" if a.fixture == "axial" else "radial"

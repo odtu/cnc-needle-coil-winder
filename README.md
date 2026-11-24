@@ -55,7 +55,7 @@ The spindle must **never run** while the nozzle and wire are fitted. The program
 ## Status
 
 - The generator is at **v2** and verified: the Python and C++ versions match on every test configuration, and both reject invalid input with the same messages. v2 added strict input validation and fixed a crossover move that could hit the stator clamp nut (see `docs/` and the git history). v1 is kept in `generator/legacy/` and under the git tag `generator-v1`.
-- The apparatus is at design iteration **v4**: the nozzle hangs from a clamp on the spindle housing (the spindle carries no load), a felt-pad tensioner replaces the eddy brake and dancer, and coils are wound directly onto the motor core, held in a magnetic form-fit nest without screws or clamps. All 26 v4 designs are parametric, with zero interferences. See section 3.0 of the guide; v3 is kept in Fusion and in `cad/`.
+- The apparatus is at design iteration **v5**, made mostly by **3D printing** (PETG): one printed head frame clamps the spindle housing (the spindle carries no load), a felt-pad tensioner sets the tension, and coils are wound directly onto the motor core, held in a printed magnetic form-fit nest without screws or clamps. Only the fixture plate is aluminium (holes only). All 28 v5 designs are parametric, with zero interferences and no contact in the collision sweep. Print files: `cad/v5/print/`. See section 3.0 of the guide; v4 and v3 are kept in Fusion and in `cad/`.
 - Waiting on the real nozzle and stator dimensions, which will set the parametric parts and the examples.
 
 ## Licence

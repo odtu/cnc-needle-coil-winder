@@ -12,7 +12,7 @@ Controller: Mach4, plain G-code (G0/G1 only)
 
 ## 1. Overview
 
-This system winds the coils of small AC, BLDC and robotic-actuator motors on an ordinary 3-axis CNC mill, without a rotary table. The spindle is locked off and never turns. Instead, a ruby-tipped winding nozzle hangs from a clamp on the spindle housing (apparatus v4; in v3 it sat in the collet), the wire is fed straight down through it, and the mill's X, Y and Z axes move the nozzle around a fixed workpiece. This is the same principle that industrial "needle winders" use, just carried out by a general-purpose machine.
+This system winds the coils of small AC, BLDC and robotic-actuator motors on an ordinary 3-axis CNC mill, without a rotary table. The spindle is locked off and never turns. Instead, a ruby-tipped winding nozzle hangs from a clamp on the spindle housing (apparatus v4/v5; in v3 it sat in the collet), the wire is fed straight down through it, and the mill's X, Y and Z axes move the nozzle around a fixed workpiece. This is the same principle that industrial "needle winders" use, just carried out by a general-purpose machine.
 
 Two kinds of coil are supported:
 
@@ -43,7 +43,65 @@ Two geometric facts drive most of the design decisions:
 
 ## 3. The apparatus
 
-### 3.0 Version 4 (current)
+### 3.0 Version 5 (current, printable)
+
+Apparatus v5 (Fusion folder `Needle Winding Apparatus v5`, part numbers `NWA5-`) is v4 redesigned
+to be made **mostly by 3D printing** (PETG, 220 x 220 x 250 mm printer), because the v4 head parts
+needed 3D milling. The three v4 principles stay: the head hangs from a clamp on the spindle housing,
+a felt-pad tensioner sets the tension, and the motor core is held in a magnetic form-fit nest.
+
+![Apparatus v5](images/v5_overview.png)
+
+| What | v4 | v5 |
+|---|---|---|
+| Head structure | Milled clamp bracket + milled hanger + milled holder arm + brass sleeve (4 parts, 3D milling) | **One printed head frame** (`101`): clamp ring, pillar and rear web; plus a small printed **nozzle clamp** (`102`) |
+| Nozzle offset from the spindle axis | 45 mm | **60 mm**: leaves room in front of the housing for a 20 x 40 mm pillar. The G-code does not depend on it (the zero is set with the nozzle tip) |
+| Nozzle holding | Brass sleeve in a milled split clamp | Nozzle shank (6 mm) directly in the printed split clamp, M3 pinch screw and nut |
+| Guide pulley | Turned D16 pulley on a pin | **Bought U623ZZ** U-groove bearing pulley on an M3 screw with a printed spacer |
+| Threads | Tapped in aluminium | **Heat-set inserts** in the prints (M3, M4), or screw + nut |
+| Ring clamp | 1 x M4 | **2 x M5** through a 30 mm tall ring, nuts outside (no overtightening needed) |
+| Core nest | Milled, spigot underneath | **Printed**, no spigot (it would need supports): located by a D6 steel dowel (`207`) in the plate and the D3 dowel; 2 off-centre ejector holes |
+| Fixture plate | Milled pockets/slots | **Aluminium, holes only** (`201`): drilled and tapped in one setup on the mill |
+
+**Parts and how they are made**
+
+| Part | Make |
+|---|---|
+| `101` Head frame | Print, PETG, ring-top face down; every wall is vertical, no supports. 182 x 85 x 83 mm |
+| `102` Nozzle clamp | Print, PETG, bottom face down. Ream the bore to the nozzle shank |
+| `107` Tensioner body, `108` pressure plate | Print, PETG (body: back face down, cavity up) |
+| `118` Pulley spacer | Print, PETG |
+| `203` Core nest | Print, PETG, bottom face down. Press and glue the magnets |
+| `201` Fixture plate | Aluminium 120 x 120 x 12: drill, ream the D6 centre hole, tap 2 x M4 |
+| Bought | U623ZZ pulley, ceramic eyelets, felt, 4 x D6 x 3 N52 magnets, D6 x 12 and D3 x 8 dowels, M3/M4 heat-set inserts, M3/M4/M5 screws and nuts, M4 thumbscrew, the nozzle |
+
+Print settings (PETG): 0.2 mm layers, **5 perimeters, 40-50 % gyroid infill** for `101` and `102`
+(stiffness), 3 perimeters elsewhere. Every print-fit dimension is a user parameter (bores, insert
+holes, pocket clearance `clr` = 0.2 mm, magnet seat `mag_d` = 6.1 mm): print the nest once as a
+test and adjust them for your printer.
+
+**Stiffness.** PETG is about 30 times less stiff than aluminium, so the load path is short and
+thick: wire tension (5 N) at the tip bends the 20 x 40 mm pillar by about **0.02 mm at the tip**
+(hand calculation), well inside the 0.25 mm nozzle gap. The clamp ring holds by friction: two M5
+screws give far more than the about 0.3 N m the wire applies around the housing, even after PETG
+creep. Re-zero with the nozzle tip after any adjustment.
+
+**Assembly order.** Press the heat-set inserts into `101` (2 x M4 in the pillar front, 3 x M3 in
+the rear web). Bolt `102` to the pillar (2 x M4 x 20). Mount the pulley on its spacer with an M3 x 20.
+Screw the tensioner to the web (2 x M3 x 20 from the front). Slide the frame onto the housing, ring
+clamp screws (2 x M5 x 30 + nuts) snug, then fit the nozzle in the clamp, top flush, and tighten the
+pinch screw. Set `hous_d` to the **measured** housing diameter before printing `101`.
+
+**Verified.** 28 designs, all parametric (no base features, 62 fully constrained sketches, 206 user
+parameters). Head 24 parts / 23 joints, fixture 14 parts / 13 joints, one grounded base each,
+0 interferences; top assembly 0 interferences at the outer layer and at the first turn at both ends
+and both sides of the core. Collision sweep (`tests/collision_sim.py`, default `--apparatus v5`) on
+the example program: no contact; nozzle 0.25 mm above the core's base shoe, 0.75 mm above the nest,
+0.90 mm from the tooth, 0.220 mm from the wire already wound; the head frame passes 8.6 mm from an
+anchor post. Snapshots: `cad/v5/` (STEP of the assembly and every part, STL of the printed parts in
+`cad/v5/print/`).
+
+### 3.0.1 Version 4 (previous)
 
 Apparatus v4 (Fusion folder `Needle Winding Apparatus v4`, part numbers `NWA4-`) changes three
 things in v3, after the first review with the group. Sections 3.1 to 3.9 describe v3; everything
@@ -478,6 +536,7 @@ Turns spaced wider than the wire diameter can slip, because nothing holds them i
 | Parametric rebuild | Volumes identical to the originals (within 0.01 mm³); all sketches fully constrained; parameter changes rebuild without errors |
 | v4 assemblies | Head 22 parts / 21 joints, fixture 13 parts / 12 joints, one grounded base each: 0 interferences. Top assembly: 0 interferences with the nozzle at the outer layer and at the first turn at both ends and both sides of the core |
 | v4 collision sweep | `tests/collision_sim.py --apparatus v4` on the v4 example program (60 turns, 4 layers, 17 689 path samples): no contact. Nozzle tip 0.25 mm above the core's base shoe (bottom turns), 0.75 mm above the nest, 0.90 mm from the tooth; nozzle to wire already wound at least 0.220 mm; holder arm, hanger and bracket far from everything. The v3 results are identical before and after the port |
+| v5 (printable) | 28 parametric designs; head 24 parts / 23 joints, fixture 14 / 13, 0 interferences; collision sweep: no contact, same nozzle clearances as v4, head frame 8.6 mm from an anchor post (section 3.0) |
 | v4 parametric audit | 26 designs, 64 fully constrained sketches, 217 user parameters, no base features, no unhealthy features; nest and hanger rebuild without errors after parameter changes |
 
 ---

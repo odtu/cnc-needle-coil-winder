@@ -3,7 +3,7 @@
 Needle winding of motor coils on a 3-axis CNC mill (Mach4), for the small axial- and radial-flux
 motors of a university research group's robotic actuators. Private repository, internal research
 use (see LICENSE). The spindle is locked; a ruby winding nozzle, hung from a clamp on the spindle
-housing (apparatus v4), is moved by X/Y/Z around the motor core, which is wound directly. A G-code
+housing (apparatus v5, printable), is moved by X/Y/Z around the motor core, which is wound directly. A G-code
 generator turns coil dimensions into Mach4 programs.
 
 ## Layout
@@ -15,7 +15,7 @@ generator turns coil dimensions into Mach4 programs.
   it must not contain its own copy of the winding algorithms.
 - `tests/parity_test.py` - Python vs C++: 13 output configurations + 21 invalid inputs (34 checks).
 - `tests/collision_sim.py` - sweeps the nozzle head along a program against the fixtures and the
-  growing coil. `--apparatus v4` (default: v4 head + core nest/core, axial only) or `v3` (v3 head,
+  growing coil. `--apparatus v5` (default; printable head + core fixture, axial only), `v4`, or `v3` (v3 head,
   former and stator fixtures); `--w-inner/--w-outer/--length/--corner-r` = the former given to the
   generator (default: v4 example core + 0.2 mm liner). Needs
   `pip install trimesh manifold3d python-fcl shapely mapbox_earcut rtree` (installed on the lab PC).
@@ -24,8 +24,8 @@ generator turns coil dimensions into Mach4 programs.
   unit + Kit A (axial former) + Kit B (outrunner tooth indexer). CAD in Fusion folder
   `Manual Winder MW1` (one design, a component per part, 51 as-built joints + a dial-to-carriage
   motion link; part geometry is fixed base features, not parametric) and `cad/manual_winder_mw1/`.
-- `examples/` - example programs and turn reports. `cad/` - Fusion/STEP snapshots (`cad/v4/` =
-  current apparatus as STEP: top assembly + every part).
+- `examples/` - example programs and turn reports. `cad/` - Fusion/STEP snapshots (`cad/v5/` = current: STEP + STL of the printed parts in `cad/v5/print/`; `cad/v4/` =
+  v4 as STEP).
 - `build/` - build output, git-ignored.
 
 ## Commands (Windows, repo root)
@@ -63,7 +63,8 @@ generator turns coil dimensions into Mach4 programs.
   the bottom turns run only **0.25 mm above the lower flange** (v4: above the core's base shoe),
   so Z0 must be set to +/- 0.2 mm. v4 (2026-11-24, v4 example core, 60 turns, 4 layers): no
   contact; tip 0.25 mm above the core's base shoe, 0.75 mm above the nest, 0.90 mm from the tooth;
-  nozzle-to-wire gap 0.220 mm. The v3 results are unchanged by the port.
+  nozzle-to-wire gap 0.220 mm. The v3 results are unchanged by the port. v5: the same nozzle
+  clearances; the printed head frame passes 8.6 mm from an anchor post.
 - v4 winds directly onto the motor core: the core must be insulated where the wire touches it.
 - In v3 the spindle could be turned by wire tension (holder in the collet, 45 mm off axis); v4
   hangs the arm from the housing clamp so the spindle carries no load.
@@ -78,7 +79,17 @@ temporary B-rep bodies or base features and convert to parametric afterwards - t
 work with. Applies to quick concepts too (less detail, same method). MW1 was built that way before
 this rule and stays as it is for now.
 
-**Current: `Coil_Winding_System > Needle Winding Apparatus v4`** (part numbers `NWA4-`): 26
+**Current: `Coil_Winding_System > Needle Winding Apparatus v5`** (part numbers `NWA5-`), made
+mostly by 3D printing (PETG, 220 mm bed): 28 parametric designs (62 sketches, 206 parameters).
+`NWA5-100` head (24 parts, 23 joints): `101` printed head frame (split clamp ring 2 x M5 on the
+housing, 20 x 40 pillar, rear web; prints ring-top down without supports), `102` printed nozzle
+clamp (6 mm shank, no sleeve), `105` bought U623ZZ pulley + `118` printed spacer, felt tensioner
+`107`-`111` (printed body), heat-set inserts. Spindle axis at X = 60 (was 45). `NWA5-200` fixture
+(14 parts, 13 joints): aluminium plate `201` with holes only, printed nest `203` located by a D6
+dowel `207`, 2 off-centre ejector holes. Print-fit values are user parameters (`clr`, `mag_d`,
+bores, insert holes). Set `hous_d` in `101` to the measured housing before printing.
+
+Previous: `Coil_Winding_System > Needle Winding Apparatus v4` (part numbers `NWA4-`): 26
 designs, all parametric (no base features, 64 fully constrained sketches, 217 user parameters).
 `NWA4-000` top = `100` head (22 parts, 21 joints: spindle reference grounded, `106` split clamp
 on the 65 mm housing, `114` arm hanger, `101` holder arm with M4 threads in the boss, felt
@@ -105,7 +116,9 @@ bore sleeve, OD clamp ring, head bracket. The Fusion MCP connector can drive Fus
 - Radial mode redesign. Preferred option: horizontal (radial) nozzle plus a manual index plate for
   the stator; alternative: wind coils on formers (axial mode) for open-slot/segmented stators.
 - Lock the radial mode in both generators until the redesign (needs owner approval).
-- Real core dimensions (tooth, base shoe, insulation) for the v4 nest; measure the magnet hold on
+- Measure the spindle housing diameter (`hous_d`, placeholder 65 mm) and print a fit test of the
+  v5 nest and nozzle clamp.
+- Real core dimensions (tooth, base shoe, insulation) for the nest; measure the magnet hold on
   the real core material.
 - v3 only: make the mandrel, bore sleeve and OD clamp ring parametric.
 - Optional: VS Code build task (Ctrl+Shift+B) for `gui\build.bat`.

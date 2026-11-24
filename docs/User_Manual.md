@@ -9,7 +9,7 @@ designed, see `docs/Needle_Winding_System_Guide.md`.
 ## 1. What the system does
 
 The CNC mill becomes a coil winder. The spindle stays **locked and never turns**. A ruby-tipped
-winding nozzle hangs from a clamp around the spindle housing (apparatus v4; nothing is held in the
+winding nozzle hangs from a clamp around the spindle housing (apparatus v5; nothing is held in the
 collet), the wire runs down through it, and the mill's X, Y and Z axes move the nozzle around the
 **motor core**, which sits in a fixture on the table. The interface turns your coil dimensions into
 a Mach4 program (`.tap` file) that makes those moves.
@@ -41,8 +41,8 @@ offer it, and radial programs must not be run.
 
 ## 3. What you need
 
-- The CNC mill with Mach4, the v4 needle-winding apparatus (nozzle head on the housing clamp,
-  felt tensioner, core nest for your core) and a ruby winding nozzle in its sleeve.
+- The CNC mill with Mach4, the v5 needle-winding apparatus (printed head frame on the housing
+  clamp, felt tensioner, printed core nest for your core) and a ruby winding nozzle in its sleeve.
 - The motor core to wind, insulated, and a core nest made for its base outline.
 - Magnet wire, a micrometer or digital caliper, and a dial indicator for setting up.
 - A Windows PC with the repository (`D:\coilWinder\coilWinder` on the lab PC).
@@ -83,7 +83,7 @@ Buttons: **Generate** makes the program from the values on screen. **Save...** w
 All lengths are in millimetres. Always use a **decimal point** (`0.35`), never a comma (`0,35`):
 a comma is rejected. Fields that do not apply to the chosen shape are greyed out.
 
-**Former** - in v4 this is the **motor core**: measure the tooth the wire goes around, **including
+**Former** - in v4/v5 this is the **motor core**: measure the tooth the wire goes around, **including
 its insulation** (add the liner or coating thickness on every side, and to the corner radius). The
 defaults are the v4 example core (12/24 x 30, R3) plus a 0.2 mm liner. For the v3 former enter
 12 / 24 / 30, R3 and a top lip of 1.5.
@@ -97,7 +97,7 @@ defaults are the v4 example core (12/24 x 30, R3) plus a 0.2 mm liner. For the v
 | Diameter, round | Round former only: its diameter | 20 |
 | Corner radius | Radius of the former's corners | 3.2 |
 | Winding window height | Height from the top of the core's base shoe to the top of the tooth, i.e. the axial thickness of the coil | 8 |
-| Top lip thickness | **0** for a core without a top shoe (v4). Only used to check that the holder clears the work. Enter 1.5 for the v3 former | 0 |
+| Top lip thickness | **0** for a core without a top shoe (v4/v5). Only used to check that the holder clears the work. Enter 1.5 for the v3 former | 0 |
 | Winding direction | `ccw` or `cw`, seen from above | ccw |
 
 **Nozzle and machine**
@@ -174,15 +174,15 @@ documenting a coil in a lab book.
 ### 7.2 Mounting the core
 
 1. Mount the universal fixture plate in the vise or on the T-slots.
-2. Fit the core nest for your core: its spigot locates in the plate's centre hole, the dowel stops
-   it rotating, and two M4 screws (heads sunk below the top face) hold it to the plate. The nest
+2. Fit the core nest for your core: the D6 dowel in the plate's centre hole locates it, the D3
+   dowel stops it rotating, and two M4 screws (heads sunk below the top face) hold it to the plate. The nest
    stays on the plate between coils.
 3. Wipe the pocket clean (no chips: the magnets attract steel swarf).
 4. Check the core's insulation, then drop the core into the pocket base first. The four magnets
    pull it down; it must sit flat, with its base shoe 0.5 mm proud of the nest. Do not clamp or
    screw it.
 5. To take a finished core out, lift it straight up, or push it out from below with a pin through
-   the ejector hole in the centre of the plate.
+   the two ejector holes beside the plate's centre hole.
 
 ### 7.3 Setting the work zero (G54)
 

@@ -77,6 +77,9 @@ eyelet positions are parameters: set them so eyelet B sits above the tensioner o
 
 ![Wire supply stand](images/v5_wire_supply.png)
 
+**Cost** (bought in Turkey, Nov 2026): about **2,000 TL** in parts, about 6,200 TL buying every pack
+new (about 3,400 TL with small packs): see `Apparatus_v5_Costs.md`.
+
 **Parts and how they are made**
 
 | Part | Make |

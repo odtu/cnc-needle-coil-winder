@@ -20,6 +20,7 @@ generator turns coil dimensions into Mach4 programs.
   generator (default: v4 example core + 0.2 mm liner). Needs
   `pip install trimesh manifold3d python-fcl shapely mapbox_earcut rtree` (installed on the lab PC).
 - `docs/Needle_Winding_System_Guide.md` (design + generator), `docs/User_Manual.md` (operators).
+- `docs/Apparatus_v5_Costs.md` - v5 cost list in TL (Turkish shops, Nov 2026).
 - `docs/Manual_Winder_MW1.md` - hand-cranked winder MW1, **shelved (will not be built)**: base
   unit + Kit A (axial former) + Kit B (outrunner tooth indexer). CAD in Fusion folder
   `Manual Winder MW1` (one design, a component per part, 51 as-built joints + a dial-to-carriage

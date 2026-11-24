@@ -53,11 +53,12 @@ struct Field {
 static Field fields[] = {
     // ---- left column: former
     {L"shape", L"Former shape", L"trapezoid", kCombo, L"trapezoid|rect|round", 0},
-    {L"w-inner", L"Narrow / rect width (mm)", L"12", kEdit, nullptr, 0},
-    {L"w-outer", L"Wide-end width (mm)", L"24", kEdit, nullptr, 0},
-    {L"length", L"Length (mm)", L"30", kEdit, nullptr, 0},
+    // defaults = v4 example core (12/24 x 30, R3) plus its 0.2 mm liner
+    {L"w-inner", L"Narrow / rect width (mm)", L"12.4", kEdit, nullptr, 0},
+    {L"w-outer", L"Wide-end width (mm)", L"24.4", kEdit, nullptr, 0},
+    {L"length", L"Length (mm)", L"30.4", kEdit, nullptr, 0},
     {L"diameter", L"Diameter, round (mm)", L"20", kEdit, nullptr, 0},
-    {L"corner-r", L"Corner radius (mm)", L"3", kEdit, nullptr, 0},
+    {L"corner-r", L"Corner radius (mm)", L"3.2", kEdit, nullptr, 0},
     {L"height", L"Winding window height (mm)", L"8", kEdit, nullptr, 0},
     {L"flange", L"Top lip thickness (mm)", L"0", kEdit, nullptr, 0},
     {L"direction", L"Winding direction", L"ccw", kCombo, L"ccw|cw", 0},

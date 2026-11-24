@@ -83,16 +83,19 @@ Buttons: **Generate** makes the program from the values on screen. **Save...** w
 All lengths are in millimetres. Always use a **decimal point** (`0.35`), never a comma (`0,35`):
 a comma is rejected. Fields that do not apply to the chosen shape are greyed out.
 
-**Former** - in v4 this is the **motor core**: measure the tooth the wire goes around.
+**Former** - in v4 this is the **motor core**: measure the tooth the wire goes around, **including
+its insulation** (add the liner or coating thickness on every side, and to the corner radius). The
+defaults are the v4 example core (12/24 x 30, R3) plus a 0.2 mm liner. For the v3 former enter
+12 / 24 / 30, R3 and a top lip of 1.5.
 
 | Field | What to enter | Default |
 |---|---|---|
 | Former shape | `trapezoid`, `rect` or `round` | trapezoid |
-| Narrow / rect width | Trapezoid: width at the narrow end. Rectangle: its width | 12 |
-| Wide-end width | Trapezoid only: width at the wide end | 24 |
-| Length | Trapezoid or rectangle: length from end to end | 30 |
+| Narrow / rect width | Trapezoid: width at the narrow end. Rectangle: its width | 12.4 |
+| Wide-end width | Trapezoid only: width at the wide end | 24.4 |
+| Length | Trapezoid or rectangle: length from end to end | 30.4 |
 | Diameter, round | Round former only: its diameter | 20 |
-| Corner radius | Radius of the former's corners | 3 |
+| Corner radius | Radius of the former's corners | 3.2 |
 | Winding window height | Height from the top of the core's base shoe to the top of the tooth, i.e. the axial thickness of the coil | 8 |
 | Top lip thickness | **0** for a core without a top shoe (v4). Only used to check that the holder clears the work. Enter 1.5 for the v3 former | 0 |
 | Winding direction | `ccw` or `cw`, seen from above | ccw |

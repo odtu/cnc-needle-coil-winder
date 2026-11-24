@@ -14,9 +14,10 @@ against the Python one (`tests\parity_test.py`). Both programs must stay in the 
 ## Use
 
 1. Start `build\coilWinderGui.exe`.
-2. Enter the former, wire, nozzle and machine values (they start at the 12/24 x 30 trapezoid, a top
-   lip of 0 for a v4 core without a top shoe, and the placeholder nozzle). Fields that do not apply to the chosen shape are greyed out. Leave Pitch,
-   Layer pitch or Gap empty to use the generator defaults.
+2. Enter the former, wire, nozzle and machine values. They start at the v4 example core plus a
+   0.2 mm liner (12.4/24.4 x 30.4, R3.2), a top lip of 0, and the placeholder nozzle. Fields that
+   do not apply to the chosen shape are greyed out. Leave Pitch, Layer pitch or Gap empty to use
+   the generator defaults.
 3. Click **Generate**. The status line turns green (OK), orange (warnings: read them) or red
    (invalid input: nothing produced). The preview shows the nozzle tip path from above and from the
    side; the text box shows the program header, any warnings, and the **equivalent command** for

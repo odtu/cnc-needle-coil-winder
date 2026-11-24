@@ -1,8 +1,12 @@
 """
-collision_sim.py - sweep the v3 nozzle head along a generated program and check clearances against
-the v3 fixtures (static) and the wire already wound (growing, from the generator's turn report).
+collision_sim.py - sweep the nozzle head along a generated program and check clearances against
+the fixtures (static) and the wire already wound (growing, from the generator's turn report).
 
-All dimensions are the ones used to build the v3 Fusion parts. Work frame = G54 (nozzle tip).
+--apparatus v4 (default): v4 head (arm hung from the housing clamp, felt tensioner) over the v4
+axial core fixture (core nest + motor core with base shoe). --apparatus v3: the v3 head and the v3
+axial former / outrunner / inrunner fixtures.
+
+All dimensions are the ones used to build the Fusion parts. Work frame = G54 (nozzle tip).
 """
 import re, math, sys, csv
 import numpy as np, trimesh, fcl
@@ -73,6 +77,24 @@ def nozzleHead(needleD=1.6, tubeLen=10.0):
     }
     return parts
 
+# ------------------------------------------------------------------ v4 nozzle head (frame: nozzle tip at origin)
+def nozzleHeadV4(needleD=1.6, tubeLen=10.0):
+    """v4: no shank in the collet; the arm hangs from the head clamp bracket (NWA4-106/114)."""
+    p = nozzleHead(needleD, tubeLen)
+    del p['holder shank'], p['tensioner (plate, pulleys, dancer)'], p['head bracket ring']
+    p['collet nut / spindle'] = union([cyl((45, 0, 61), (45, 0, 81), 16), cyl((45, 0, 81), (45, 0, 180), 32.5)])
+    p.update({
+        'arm hanger': union([box(35, -41, 46, 55, 8, 52), box(38, -41, 52, 52, -34, 100)]),
+        'hanger screw heads': union([cyl((38, -7, 52), (38, -7, 56), 3.5), cyl((52, -7, 52), (52, -7, 56), 3.5),
+                                     cyl((41, -37.5, 115), (41, -37.5, 119), 3.5), cyl((49, -37.5, 115), (49, -37.5, 119), 3.5)]),
+        'head clamp bracket': union([annulus(45, 0, 100, 115, 32.5, 42.5), box(85.5, -9, 100, 100.5, 9, 115),
+                                     box(-40, 4, 100, 8, 14, 115), box(-75, 10, 85, -30, 14, 130)]),
+        'felt tensioner': union([box(-62, -6, 96, -46, 10, 128), cyl((-72, 0, 112), (-57.5, 0, 112), 2),
+                                 cyl((-78, 0, 112), (-72, 0, 112), 6),
+                                 cyl((-48, 14, 104), (-48, 17, 104), 2.75), cyl((-48, 14, 120), (-48, 17, 120), 2.75)]),
+    })
+    return p
+
 # ------------------------------------------------------------------ v3 fixtures (fixture frame: plate bottom z = 0)
 TRAP = Polygon([(-6, -15), (6, -15), (12, 15), (-12, 15)])
 
@@ -88,6 +110,16 @@ def axialFixture():
               'former top lip': prism(TRAP.buffer(-3).buffer(3.3, quad_segs=16), 23, 24.5),
               'M4 screw head': cyl((0, 0, 24.5), (0, 0, 28.5), 3.5)})
     return p, 15.0        # Z0 = window bottom = 15 above plate bottom
+
+def coreFixtureV4():
+    """v4 axial core fixture (NWA4-200): core nest on the plate, example motor core with base shoe.
+    The nest pocket is filled by the core's base shoe, so the nest is modelled solid."""
+    p = plateAndPosts()
+    sharp = TRAP.buffer(-3)
+    p.update({'core nest': prism(sharp.buffer(3 + 2 + 0.1 + 11, quad_segs=16), 12, 19),
+              'core base shoe': prism(sharp.buffer(3 + 2, quad_segs=16), 16.5, 19.5),
+              'core tooth': prism(sharp.buffer(3, quad_segs=16), 19.5, 27.5)})
+    return p, 19.5        # Z0 = top of the core's base shoe (window bottom)
 
 def outrunnerFixture():
     p = plateAndPosts()
@@ -144,9 +176,13 @@ def lineIndexPerSample(fn, step=0.4):
     return np.array(out)
 
 # ------------------------------------------------------------------ wound wire (from the turn report)
-def axialWirePoints(rows, wire, lp, cornerR=3.0, step=0.3):
-    """Per turn: (gcode_line, Nx3 points on the wire centreline)."""
-    core = TRAP.buffer(-3)
+def trapezoid(wInner, wOuter, length):
+    """Sharp trapezoid as the generator builds it: narrow end at -Y."""
+    return Polygon([(-wInner / 2, -length / 2), (wInner / 2, -length / 2), (wOuter / 2, length / 2), (-wOuter / 2, length / 2)])
+
+def axialWirePoints(rows, wire, lp, cornerR=3.0, step=0.3, poly=TRAP):
+    """Per turn: (gcode_line, Nx3 points on the wire centreline). poly = the generator's sharp former outline."""
+    core = poly.buffer(-cornerR)
     out = []
     for r in rows:
         L, z = int(r['layer']) - 1, float(r['position_mm'])
@@ -184,11 +220,12 @@ def nozzleRadiusAt(h, needleD, tubeLen=10.0):
     return r            # inf outside the nozzle (no constraint)
 
 # ------------------------------------------------------------------ the check
-def simulate(name, gcode, report, fixture, needleD, wire, lp, mode, radialArgs=None, priorWire=None, step=0.4):
+def simulate(name, gcode, report, fixture, needleD, wire, lp, mode, radialArgs=None, priorWire=None, step=0.4,
+             apparatus='v3', poly=TRAP, cornerR=3.0):
     parts, z0 = fixture
     pts, kinds = readPath(gcode, step)
     lines = lineIndexPerSample(gcode, step)
-    head = nozzleHead(needleD)
+    head = nozzleHeadV4(needleD) if apparatus == 'v4' else nozzleHead(needleD)
     # --- static: FCL distance, head parts vs fixture parts, broad-phase by AABB
     fixObjs = {}
     for k, m in parts.items():
@@ -213,7 +250,7 @@ def simulate(name, gcode, report, fixture, needleD, wire, lp, mode, radialArgs=N
                 if key not in worst or d < worst[key][0]: worst[key] = (d, i)
     # --- dynamic: nozzle body vs wire already laid
     rows = list(csv.DictReader(open(report)))
-    wireTurns = (axialWirePoints(rows, wire, lp) if mode == 'axial' else radialWirePoints(rows, wire, lp, **radialArgs))
+    wireTurns = (axialWirePoints(rows, wire, lp, cornerR, poly=poly) if mode == 'axial' else radialWirePoints(rows, wire, lp, **radialArgs))
     allWire = (priorWire or []) + [(ln + 10 ** 9 * 0, w) for ln, w in wireTurns]
     turnStart = [ln for ln, _ in wireTurns]
     W = np.vstack([w for _, w in allWire]) if allWire else np.zeros((0, 3))
@@ -248,23 +285,37 @@ def simulate(name, gcode, report, fixture, needleD, wire, lp, mode, radialArgs=N
 # ------------------------------------------------------------------ command line
 def main():
     import argparse
-    ap = argparse.ArgumentParser(description="Check a generated program against the v3 apparatus: nozzle head vs "
+    ap = argparse.ArgumentParser(description="Check a generated program against the apparatus: nozzle head vs "
                                              "fixture (static) and vs the wire already wound (from the turn report).")
-    ap.add_argument("fixture", choices=["axial", "outrunner", "inrunner"])
+    ap.add_argument("fixture", choices=["axial", "outrunner", "inrunner"],
+                    help="v4: axial only (core nest + motor core). v3: axial former, outrunner or inrunner stator")
     ap.add_argument("program", help=".tap file")
     ap.add_argument("report", help="matching _turns.csv report")
+    ap.add_argument("--apparatus", choices=["v4", "v3"], default="v4", help="apparatus version (default v4)")
     ap.add_argument("--wire", type=float, required=True)
     ap.add_argument("--needle-d", type=float, required=True, help="nozzle tip outer diameter")
     ap.add_argument("--layer-pitch", type=float, default=None, help="default = wire")
+    ap.add_argument("--w-inner", type=float, default=None, help="former as given to the generator (axial); "
+                    "default v4: 12.4 (example core + 0.2 mm liner), v3: 12")
+    ap.add_argument("--w-outer", type=float, default=None, help="default v4: 24.4, v3: 24")
+    ap.add_argument("--length", type=float, default=None, help="default v4: 30.4, v3: 30")
+    ap.add_argument("--corner-r", type=float, default=None, help="default v4: 3.2, v3: 3")
     ap.add_argument("--slots", type=int, default=12); ap.add_argument("--tooth-w", type=float, default=4)
     ap.add_argument("--stack", type=float, default=10)
     a = ap.parse_args()
     lp = a.layer_pitch or a.wire
-    fix = {"axial": axialFixture, "outrunner": outrunnerFixture, "inrunner": inrunnerFixture}[a.fixture]()
+    if a.apparatus == "v4" and a.fixture != "axial":
+        ap.error("v4 has no radial fixtures (radial winding is shelved); use --apparatus v3 for outrunner/inrunner")
+    d = (12.4, 24.4, 30.4, 3.2) if a.apparatus == "v4" else (12.0, 24.0, 30.0, 3.0)
+    wi, wo, ln, cr = [v if v is not None else dv for v, dv in zip((a.w_inner, a.w_outer, a.length, a.corner_r), d)]
+    fixtures = {"axial": coreFixtureV4 if a.apparatus == "v4" else axialFixture,
+                "outrunner": outrunnerFixture, "inrunner": inrunnerFixture}
+    fix = fixtures[a.fixture]()
     mode = "axial" if a.fixture == "axial" else "radial"
     ra = dict(slots=a.slots, toothW=a.tooth_w, stack=a.stack) if mode == "radial" else None
-    pts, lines, worst, wg, wat, _ = simulate(a.program, a.program, a.report, fix, a.needleD if hasattr(a, "needleD") else a.needle_d,
-                                             a.wire, lp, mode, ra)
+    print(f"apparatus {a.apparatus}, fixture {a.fixture}" + (f", former {wi}/{wo} x {ln} R{cr}" if mode == "axial" else ""))
+    pts, lines, worst, wg, wat, _ = simulate(a.program, a.program, a.report, fix, a.needle_d, a.wire, lp, mode, ra,
+                                             apparatus=a.apparatus, poly=trapezoid(wi, wo, ln), cornerR=cr)
     bad = False
     print(f"{len(pts)} path samples")
     for (h, f), (d, i) in sorted(worst.items(), key=lambda kv: kv[1][0])[:8]:

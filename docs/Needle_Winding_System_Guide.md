@@ -477,6 +477,7 @@ Turns spaced wider than the wire diameter can slip, because nothing holds them i
 | Constraints | 42 joints, one grounded base per sub-assembly, no unconstrained parts |
 | Parametric rebuild | Volumes identical to the originals (within 0.01 mm³); all sketches fully constrained; parameter changes rebuild without errors |
 | v4 assemblies | Head 22 parts / 21 joints, fixture 13 parts / 12 joints, one grounded base each: 0 interferences. Top assembly: 0 interferences with the nozzle at the outer layer and at the first turn at both ends and both sides of the core |
+| v4 collision sweep | `tests/collision_sim.py --apparatus v4` on the v4 example program (60 turns, 4 layers, 17 689 path samples): no contact. Nozzle tip 0.25 mm above the core's base shoe (bottom turns), 0.75 mm above the nest, 0.90 mm from the tooth; nozzle to wire already wound at least 0.220 mm; holder arm, hanger and bracket far from everything. The v3 results are identical before and after the port |
 | v4 parametric audit | 26 designs, 64 fully constrained sketches, 217 user parameters, no base features, no unhealthy features; nest and hanger rebuild without errors after parameter changes |
 
 ---
@@ -487,7 +488,6 @@ Turns spaced wider than the wire diameter can slip, because nothing holds them i
 - **Wire twist.** Each turn adds one twist. Use a long, free wire path, or a swivel-mounted spool for large turn counts.
 - **Former parameters are duplicated** across the three former parts and must be kept in step by hand.
 - **Not yet parametric:** the mandrel, bore sleeve, OD clamp ring and head bracket. Only a bore or outside diameter changes per stator, so the mandrel, bore sleeve and clamp ring are the obvious next conversion.
-- **v4 not yet swept in the collision simulator.** `tests/collision_sim.py` models the v3 head and fixtures; the v4 checks so far are static (outer layer and first turn). Port the simulator to the v4 geometry before the first real coil.
 - **v4 has no radial fixtures.** Radial winding stays shelved; the v3 stator fixtures (`300`, `400`) also clamp the core, which v4 avoids.
 - **Magnet hold not measured.** Four 6 x 3 mm N52 magnets on an SMC or laminated core should hold well above normal wire tension, but check the real core (pull-off force, and whether the material may be magnetised).
 - **Waiting on measurements:** the real nozzle dimensions (shank diameter, tip outside diameter, bore, length) and the stator dimensions from the research group. These will set `nozzle_shank_d`, `reach`, `--needle-d` and the per-stator fixture parts.

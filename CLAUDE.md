@@ -14,8 +14,11 @@ generator turns coil dimensions into Mach4 programs.
 - `gui/coilWinderGui.cpp` - Win32 interface (axial mode only). It runs `build/coil_gcode.exe`;
   it must not contain its own copy of the winding algorithms.
 - `tests/parity_test.py` - Python vs C++: 13 output configurations + 21 invalid inputs (34 checks).
-- `tests/collision_sim.py` - sweeps the v3 nozzle head along a program against the v3 fixtures and
-  the growing coil (needs `pip install trimesh manifold3d python-fcl shapely mapbox_earcut rtree`).
+- `tests/collision_sim.py` - sweeps the nozzle head along a program against the fixtures and the
+  growing coil. `--apparatus v4` (default: v4 head + core nest/core, axial only) or `v3` (v3 head,
+  former and stator fixtures); `--w-inner/--w-outer/--length/--corner-r` = the former given to the
+  generator (default: v4 example core + 0.2 mm liner). Needs
+  `pip install trimesh manifold3d python-fcl shapely mapbox_earcut rtree` (installed on the lab PC).
 - `docs/Needle_Winding_System_Guide.md` (design + generator), `docs/User_Manual.md` (operators).
 - `docs/Manual_Winder_MW1.md` - hand-cranked winder MW1, **shelved (will not be built)**: base
   unit + Kit A (axial former) + Kit B (outrunner tooth indexer). CAD in Fusion folder
@@ -58,9 +61,9 @@ generator turns coil dimensions into Mach4 programs.
   the radial mode (refuse with an explanation) has been proposed but not done yet.
 - Axial mode was verified by simulation on the v3 former: no contact; nozzle-to-wire gap 0.23 mm;
   the bottom turns run only **0.25 mm above the lower flange** (v4: above the core's base shoe),
-  so Z0 must be set to +/- 0.2 mm. **v4 has only static checks so far** (0 interferences at the
-  outer layer and at the first turn); `tests/collision_sim.py` still models v3 and must be ported
-  to v4 before the first real coil.
+  so Z0 must be set to +/- 0.2 mm. v4 (2026-11-24, v4 example core, 60 turns, 4 layers): no
+  contact; tip 0.25 mm above the core's base shoe, 0.75 mm above the nest, 0.90 mm from the tooth;
+  nozzle-to-wire gap 0.220 mm. The v3 results are unchanged by the port.
 - v4 winds directly onto the motor core: the core must be insulated where the wire touches it.
 - In v3 the spindle could be turned by wire tension (holder in the collet, 45 mm off axis); v4
   hangs the arm from the housing clamp so the spindle carries no load.
@@ -102,7 +105,6 @@ bore sleeve, OD clamp ring, head bracket. The Fusion MCP connector can drive Fus
 - Radial mode redesign. Preferred option: horizontal (radial) nozzle plus a manual index plate for
   the stator; alternative: wind coils on formers (axial mode) for open-slot/segmented stators.
 - Lock the radial mode in both generators until the redesign (needs owner approval).
-- Port `tests/collision_sim.py` to the v4 head and core fixture and sweep a real program.
 - Real core dimensions (tooth, base shoe, insulation) for the v4 nest; measure the magnet hold on
   the real core material.
 - v3 only: make the mandrel, bore sleeve and OD clamp ring parametric.

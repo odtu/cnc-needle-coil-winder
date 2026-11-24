@@ -90,7 +90,94 @@ wound points along +X, so its coil occupies X = 47 to 54 (R 15 to 22). The tip o
 clears the fork flange by 2 mm, and the arms clear the finished coil on that tooth by 6.5 mm. Swing
 radius is about 25 mm (stator half-OD).
 
-## 6. Operating summary
+## 6. Purpose of each part
+
+What every part is for, grouped by what it does. The tables in sections 3 to 5 give the sizes.
+
+### 6.1 Frame
+
+| No. | Part | Purpose |
+|---|---|---|
+| MW1-001 | Base plate | Carries everything in fixed positions, so the spindle and the rails stay parallel. The left-end slots clamp it to the bench; the right-end holes screw it down. |
+| MW1-002 | Bearing blocks (x2) | Hold the two spindle bearings at the right height (60 mm) and in line. Two blocks 55 mm apart keep the spindle from tilting when the wire pulls on the work. |
+| MW1-901 | 608-2RS bearings (x2) | Let the spindle turn smoothly and without play, so every turn lies where the dial says. |
+
+### 6.2 Turning the work
+
+| No. | Part | Purpose |
+|---|---|---|
+| MW1-003 | Spindle | The axis everything turns about. Carries the hub (and the kit) at its right end and the hand wheel and counter at its left end. |
+| MW1-902 | Shaft collar | Stops the spindle sliding to the right. |
+| MW1-905 | Hub spacer | Fills the gap between bearing 2 and the hub and stops the spindle sliding to the left. With the collar it removes end play, so the work cannot shift along the axis. |
+| MW1-004 | Hand wheel | What the operator turns. Its weight smooths the motion; its 24 marks (15 deg each) show part turns, for example to stop every turn at the same angle. |
+| MW1-903 | Crank handle | Grip on the hand wheel. Turns freely on its pin, so the hand does not twist. |
+| MW1-007 | Work hub | The common mounting face for both kits. The 12 mm pilot centres a kit on the spindle axis and the 4 x M3 screws hold it; the grub screw fixes the hub to the spindle. |
+| MW1-008 | Brake post | Holds the brake screw beside the hub. |
+| MW1-906 | Brake thumbscrew M5 | Locks the spindle when tightened, so the wire stays tight while the operator cuts the wire, anchors a lead, or indexes the stator. |
+| MW1-907 | Brake pad (brass) | Soft pad between the screw and the hub, so the screw does not mark the hub. |
+
+### 6.3 Counting turns
+
+| No. | Part | Purpose |
+|---|---|---|
+| MW1-005 | Turn counter | Counts whole turns of the spindle, so the operator does not have to count. |
+| MW1-904 | Flexible coupling 8-4 | Connects the 8 mm spindle to the 4 mm counter shaft and absorbs small misalignment, so the counter is not loaded. |
+| MW1-006 | Counter bracket | Holds the counter in line with the spindle. |
+
+### 6.4 Placing each turn (wire guide)
+
+| No. | Part | Purpose |
+|---|---|---|
+| MW1-011 | Rail end blocks (x2) | Hold the guide rods and the lead screw parallel to the spindle. |
+| MW1-012 | Guide rods (x2) | Straight track for the carriage. Two rods stop it from tilting or rotating. |
+| MW1-908 | LM8UU linear bearings (x2) | Let the carriage slide on the rods with almost no play or friction. |
+| MW1-013 | Lead screw M6 x 1 | Moves the carriage 1 mm per revolution. This turns a small, readable dial movement into a precise wire position. |
+| MW1-015 | Pitch dial | Sets the turn-to-turn pitch: one division = 0.02 mm. The zero ring is set to 0 at the start of each layer. |
+| MW1-014 | Carriage | Carries the guide arm along the rods. |
+| MW1-909 | Anti-backlash nut M6 | Two nuts pushed apart by a spring, so the carriage follows the screw immediately when the dial direction is reversed (at the end of a layer). |
+| MW1-016 | Guide arm | Holds the eyelet next to the work at spindle height. Its slot sets how far the eyelet is from the axis, moved out by one wire diameter per layer. |
+| MW1-910 | Arm clamp screw M3 | Locks the guide arm at the set distance. |
+| MW1-017 | Ceramic eyelet | The point the wire leaves from on its way to the work. It sets where each turn lands; ceramic does not scratch the enamel. |
+
+### 6.5 Wire supply
+
+| No. | Part | Purpose |
+|---|---|---|
+| MW1-019 | Spool holder | Holds the wire spool so it unwinds freely, with its axis upright. |
+| MW1-920 | Wire spool | Example spool (stock item). |
+| MW1-018 | Tensioner post | Holds the felt pads in the wire path between the spool and the eyelet. |
+| MW1-911 | Felt pads | Squeeze the wire gently. The friction gives a steady tension, so turns lie tight and flat. |
+| MW1-912 | Tension screw M4 + thumb nut | Sets how hard the pads squeeze, i.e. the wire tension. |
+
+### 6.6 Kit A - axial former
+
+| No. | Part | Purpose |
+|---|---|---|
+| MW1-101 | Former adapter | Mounts the former on the hub, centred by the 12 mm pilot; its central thread takes the former screw. |
+| MW1-102 | Inner cheek | Side wall of the winding window on the hub side. Its slot lets the start lead out of the coil. |
+| MW1-103 | Core | Gives the coil its inner shape (the trapezoid) and the window width (8 mm). The release taper lets the coil slide off. |
+| MW1-104 | Outer cheek | Removable side wall of the window. Taken off to remove the finished coil. |
+| MW1-121 | Former screw M4 x 16 | Clamps cheek, core and cheek to the adapter. |
+| MW1-122 | Dowel pins (x2) | Stop the cheeks and core from turning against each other, so the outline stays aligned. |
+| MW1-120 | Example coil | Shows the finished coil (60 turns, 4 layers); not a part to make. |
+
+### 6.7 Kit B - stator tooth indexer
+
+| No. | Part | Purpose |
+|---|---|---|
+| MW1-201 | Fork bracket | Mounts on the hub and holds the arbor across the spindle axis, so one tooth of the stator lies on the axis. The two arms keep clear of the coils already wound. |
+| MW1-202 | Arbor | Vertical pin the stator turns on when it is indexed. Its head and the nut clamp the stack between the arms. |
+| MW1-207 | Lower spacer | Sets the stator height so the tooth centre is exactly on the spindle axis. |
+| MW1-208 | Upper spacer | Fills the space between the clamp washer and the upper arm, so the nut clamps everything solid. |
+| MW1-203 | Index plate | Has one hole per tooth position (12 x 30 deg). Turns with the stator, so the plunger can lock each tooth on the axis. |
+| MW1-204 | Bore sleeve | Fits the stator bore onto the 12 mm arbor and keys the stator to the index plate. One sleeve per stator size. |
+| MW1-205 | Index plunger | Spring pin that locks the index plate. Pull it to turn to the next tooth; let go and it snaps into the next hole. |
+| MW1-206 | Clamp washer | Spreads the nut force on the stator, kept small so it does not touch the coils. |
+| MW1-209 | Nut M12 | Clamps the stack. Loosened slightly to index. |
+| MW1-220 | Example stator | The 12-slot, 48 mm example workpiece; not a part to make. |
+| MW1-221 | Example tooth coil | Shows a finished tooth coil; not a part to make. |
+
+## 7. Operating summary
 
 1. Mount the kit. Thread the wire: spool, tensioner, eyelet, then anchor the start lead.
 2. Set the guide arm so the eyelet is 2 mm outside the current layer.
@@ -101,7 +188,7 @@ radius is about 25 mm (stator half-OD).
 6. Stator: lock the brake, pull the index plunger, turn the stator 30 deg (or as the winding
    pattern requires), release the plunger, and wind the next tooth.
 
-## 7. Open points
+## 8. Open points
 
 - Spindle height and swing assume the 48 mm example stator; a larger stator needs higher bearing
   blocks (check swing < 55 mm).
@@ -112,7 +199,7 @@ radius is about 25 mm (stator half-OD).
   before making many sizes.
 - The core's 1 deg release taper is not modelled (straight core in CAD).
 
-## 8. CAD
+## 9. CAD
 
 Fusion: project `Coil_Winding_System`, folder `Manual Winder MW1`, design
 `MW1-000 Manual Coil Winder` (master copy). Snapshots in `cad/manual_winder_mw1/` (`.f3d` and

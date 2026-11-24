@@ -1,6 +1,15 @@
 # CAD
 
-Exported from the Fusion project `Coil_Winding_System › Needle Winding Apparatus v3`.
+**Current apparatus: v4** (Fusion `Coil_Winding_System › Needle Winding Apparatus v4`):
+
+| File | Use |
+|---|---|
+| `v4/NWA4-000 Needle Winding Apparatus Top Assembly.step` | Whole v4 assembly (nozzle head on the housing clamp, felt tensioner, magnetic core nest) as STEP |
+| `v4/parts/*.step` | All 23 v4 part designs as STEP (for CAM, drawings or 3D printing) |
+
+The v4 part designs reference each other in the Fusion cloud, so no stand-alone `.f3d` is exported; open them in Fusion from the project.
+
+The files below are the previous apparatus, **v3** (`Coil_Winding_System › Needle Winding Apparatus v3`):
 
 | File | Use |
 |---|---|

@@ -2,8 +2,9 @@
 
 Needle winding of motor coils on a 3-axis CNC mill (Mach4), for the small axial- and radial-flux
 motors of a university research group's robotic actuators. Private repository, internal research
-use (see LICENSE). The spindle is locked; a ruby winding nozzle clamped to the spindle nose is moved
-by X/Y/Z around a fixed former. A G-code generator turns coil dimensions into Mach4 programs.
+use (see LICENSE). The spindle is locked; a ruby winding nozzle, hung from a clamp on the spindle
+housing (apparatus v4), is moved by X/Y/Z around the motor core, which is wound directly. A G-code
+generator turns coil dimensions into Mach4 programs.
 
 ## Layout
 
@@ -16,11 +17,12 @@ by X/Y/Z around a fixed former. A G-code generator turns coil dimensions into Ma
 - `tests/collision_sim.py` - sweeps the v3 nozzle head along a program against the v3 fixtures and
   the growing coil (needs `pip install trimesh manifold3d python-fcl shapely mapbox_earcut rtree`).
 - `docs/Needle_Winding_System_Guide.md` (design + generator), `docs/User_Manual.md` (operators).
-- `docs/Manual_Winder_MW1.md` - the short-term hand-cranked winder (MW1) for the same coils: base
+- `docs/Manual_Winder_MW1.md` - hand-cranked winder MW1, **shelved (will not be built)**: base
   unit + Kit A (axial former) + Kit B (outrunner tooth indexer). CAD in Fusion folder
   `Manual Winder MW1` (one design, a component per part, 51 as-built joints + a dial-to-carriage
   motion link; part geometry is fixed base features, not parametric) and `cad/manual_winder_mw1/`.
-- `examples/` - example programs and turn reports. `cad/` - Fusion/STEP snapshots.
+- `examples/` - example programs and turn reports. `cad/` - Fusion/STEP snapshots (`cad/v4/` =
+  current apparatus as STEP: top assembly + every part).
 - `build/` - build output, git-ignored.
 
 ## Commands (Windows, repo root)
@@ -55,7 +57,13 @@ by X/Y/Z around a fixed former. A G-code generator turns coil dimensions into Ma
   example program). Do not run or recommend radial programs. The CLI still generates them; locking
   the radial mode (refuse with an explanation) has been proposed but not done yet.
 - Axial mode was verified by simulation on the v3 former: no contact; nozzle-to-wire gap 0.23 mm;
-  the bottom turns run only **0.25 mm above the lower flange**, so Z0 must be set to +/- 0.2 mm.
+  the bottom turns run only **0.25 mm above the lower flange** (v4: above the core's base shoe),
+  so Z0 must be set to +/- 0.2 mm. **v4 has only static checks so far** (0 interferences at the
+  outer layer and at the first turn); `tests/collision_sim.py` still models v3 and must be ported
+  to v4 before the first real coil.
+- v4 winds directly onto the motor core: the core must be insulated where the wire touches it.
+- In v3 the spindle could be turned by wire tension (holder in the collet, 45 mm off axis); v4
+  hangs the arm from the housing clamp so the spindle carries no load.
 - The program contains M5 but operators must also lock out the spindle physically.
 
 ## CAD (Autodesk Fusion)
@@ -67,7 +75,19 @@ temporary B-rep bodies or base features and convert to parametric afterwards - t
 work with. Applies to quick concepts too (less detail, same method). MW1 was built that way before
 this rule and stays as it is for now.
 
-Cloud project `Coil_Winding_System > Needle Winding Apparatus v3`: every part is a Part design,
+**Current: `Coil_Winding_System > Needle Winding Apparatus v4`** (part numbers `NWA4-`): 26
+designs, all parametric (no base features, 64 fully constrained sketches, 217 user parameters).
+`NWA4-000` top = `100` head (22 parts, 21 joints: spindle reference grounded, `106` split clamp
+on the 65 mm housing, `114` arm hanger, `101` holder arm with M4 threads in the boss, felt
+tensioner `107`-`111`) + `200` axial core fixture (13 parts, 12 joints: plate `201` grounded, `203`
+core nest = form-fit pocket for the core's base shoe + 4 x `204` magnets D6x3, ejector hole;
+`205` example core, `206` example coil). Core parameters are duplicated in `203`/`205`/`206`.
+No radial fixtures in v4. Parts were scripted through the API with a helper that makes fully
+constrained, parameter-driven sketches (rectangles, circles, exact rounded-trapezoid offsets as
+offset constraint + fillets); the API's rectangle needs explicit horizontal/vertical constraints,
+and Fusion sketch offsets keep sharp corners.
+
+Previous: `Coil_Winding_System > Needle Winding Apparatus v3` (kept unchanged): every part is a Part design,
 assembled in Assembly designs (NWA3-000 top, 100 nozzle head, 200 axial fixture, 300 outrunner,
 400 inrunner); 46 parts, 42 joints, zero interferences. Fully parametric (user parameters, fully
 constrained sketches): 101 holder arm, 103 nozzle sleeve, 201 fixture plate, 203/204/205 former
@@ -82,5 +102,8 @@ bore sleeve, OD clamp ring, head bracket. The Fusion MCP connector can drive Fus
 - Radial mode redesign. Preferred option: horizontal (radial) nozzle plus a manual index plate for
   the stator; alternative: wind coils on formers (axial mode) for open-slot/segmented stators.
 - Lock the radial mode in both generators until the redesign (needs owner approval).
-- Make the mandrel, bore sleeve and OD clamp ring parametric.
+- Port `tests/collision_sim.py` to the v4 head and core fixture and sweep a real program.
+- Real core dimensions (tooth, base shoe, insulation) for the v4 nest; measure the magnet hold on
+  the real core material.
+- v3 only: make the mandrel, bore sleeve and OD clamp ring parametric.
 - Optional: VS Code build task (Ctrl+Shift+B) for `gui\build.bat`.

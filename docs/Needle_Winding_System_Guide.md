@@ -12,7 +12,7 @@ Controller: Mach4, plain G-code (G0/G1 only)
 
 ## 1. Overview
 
-This system winds the coils of small AC, BLDC and robotic-actuator motors on an ordinary 3-axis CNC mill, without a rotary table. The spindle is locked off and never turns. Instead, a ruby-tipped winding nozzle is clamped to the spindle nose, the wire is fed straight down through it, and the mill's X, Y and Z axes move the nozzle around a fixed workpiece. This is the same principle that industrial "needle winders" use, just carried out by a general-purpose machine.
+This system winds the coils of small AC, BLDC and robotic-actuator motors on an ordinary 3-axis CNC mill, without a rotary table. The spindle is locked off and never turns. Instead, a ruby-tipped winding nozzle hangs from a clamp on the spindle housing (apparatus v4; in v3 it sat in the collet), the wire is fed straight down through it, and the mill's X, Y and Z axes move the nozzle around a fixed workpiece. This is the same principle that industrial "needle winders" use, just carried out by a general-purpose machine.
 
 Two kinds of coil are supported:
 
@@ -43,7 +43,70 @@ Two geometric facts drive most of the design decisions:
 
 ## 3. The apparatus
 
-### 3.1 Project structure
+### 3.0 Version 4 (current)
+
+Apparatus v4 (Fusion folder `Needle Winding Apparatus v4`, part numbers `NWA4-`) changes three
+things in v3, after the first review with the group. Sections 3.1 to 3.9 describe v3; everything
+not listed here is unchanged.
+
+| Problem in v3 | v4 solution |
+|---|---|
+| The holder sat in the collet, 45 mm off the spindle axis. Wire tension at the tip (about 4-5 N) gives about 0.2 N m on the spindle, comparable to the drag of a stopped spindle, so the spindle (and the nozzle) could creep or swing. Only an electrical lock-out held it. | The arm **hangs from the head clamp bracket**, which clamps the non-rotating 65 mm spindle housing. Nothing is in the collet; the spindle carries no load and cannot move the nozzle, even if it is switched on by mistake. |
+| Eddy-current brake + spring dancer: 7 parts, and an eddy brake gives **no tension at standstill** (pauses, feed hold), so turns could loosen. The dancer was needed for radial winding, which is shelved. | One **felt-pad friction tensioner**: tension also holds when the wire stops, one thumbscrew sets it. |
+| Coils were wound on a separate former, held by an M4 screw through its core. | Coils are wound **directly onto the motor core**. The core is held by its base shoe in a **form-fit nest with four magnets**: no screws, holes or clamping force on the core. |
+
+![Apparatus v4](images/v4_overview.png)
+
+| Document | Contents |
+|---|---|
+| `NWA4-000 Needle Winding Apparatus Top Assembly` | Head assembly over the core fixture (axial mode only) |
+| `NWA4-100 Nozzle Head Assembly` | 22 parts, 21 joints: spindle reference, clamp bracket, arm hanger, holder arm, nozzle, guide pulley, felt tensioner, screws |
+| `NWA4-200 Axial Core Fixture Assembly` | 13 parts, 12 joints: universal plate, core nest, 4 magnets, example core and coil, dowel, screws, anchor posts |
+
+**Nozzle head.** The new **head clamp bracket (`106`)** is a split ring on the 65 mm housing
+(clamped by one M4 screw through its ear), with an arm to a side plate for the tensioner. The
+**arm hanger (`114`)** is bolted under the ring (2 x M4 x 20) on the side of the spindle, outside
+the housing. Its foot sits on the holder arm's boss: a 12 mm spigot locates in the boss bore (the
+old shank bore) and 2 x M4 x 12 screws into new threads in the boss hold it. The holder arm (`101`)
+is otherwise unchanged, so the nozzle position, the 45 mm offset and the 32 mm reach stay the same.
+The 12 mm shank (`102`) is gone.
+
+**Wire path and tension.** Spool (off the machine, from above) > top ceramic eyelet (`110`) of the
+**felt tensioner (`107`)** > between two felt pads (`109`) > bottom eyelet > guide pulley (`105`) >
+nozzle. One pad is glued to the fixed jaw; the other sits on a pressure plate (`108`) pushed by an
+M4 thumbscrew (`111`). The felt is the only compliance; there is no spring. The tensioner is
+screwed to the bracket's side plate (2 x M3), so it moves with Z and the wire length to the nozzle
+stays constant.
+
+**Core fixture.** The **core nest (`203`)** sits on the universal plate (`201`): its spigot in the
+centre hole, the plate dowel in a blind hole, and two counterbored M4 screws into new threads in the
+plate. The nest has a pocket shaped to the core's **base shoe** (0.1 mm clearance, 2.5 mm deep, so
+the shoe stands 0.5 mm proud) and four 6 x 3 mm NdFeB magnets (`204`) glued into the pocket floor.
+The pocket takes the sideways wire pull and stops rotation; the magnets hold the core down. A 3 mm
+ejector hole through the nest centre lets you push the core out from below. The nest is aluminium
+(non-magnetic), so the magnets act only on the core.
+
+The example motor core (`205`) is a placeholder axial-flux tooth: the v3 trapezoid (12/24 x 30,
+R3) as the tooth with an 8 mm winding window, on a 3 mm base shoe 2 mm wider all round. It has **no
+top shoe**, because the vertical nozzle comes from above (design rule in 3.8). The example coil
+(`206`) is wound on a 0.2 mm liner, 4 layers of 0.5 mm wire.
+
+**Design rules added in v4**
+
+| Rule | Why |
+|---|---|
+| The core must be insulated where the wire touches it | The wire is wound directly on the core; edges cut enamel |
+| Top shoe overhang < wire + nozzle gap, as for the v3 top lip | The vertical nozzle passes the tooth at that distance |
+| Nest is non-magnetic; pocket clearance 0.1 mm | The magnets must act on the core only; the pocket sets the core position |
+| One nest per core shape | Set its core parameters (`w_inner`, `w_outer`, `length`, `corner_r`, `shoe_off`, `shoe_t`) to the real core |
+
+**Parametric parts.** Every v4 design is parametric from its first feature: user parameters,
+fully constrained sketches, timeline features; no base features (26 designs, 64 sketches, 217 user
+parameters). The parts copied from v3 that were fixed solids (nozzle, guide pulley, spindle
+reference, pins, screws, anchor post) were rebuilt parametrically. The core parameters are copied
+into `203`, `205` and `206` (keep them in step, as for the v3 former).
+
+### 3.1 Project structure (v3)
 
 Every unique part is its own **Part design**. Parts are brought together in **Assembly designs** as referenced components, and everything lives in the folder `Needle Winding Apparatus v3`. Part numbers group the parts by sub-assembly.
 
@@ -324,7 +387,19 @@ Files are written with CRLF line endings, wrapped in `%`, with coordinates to 0.
 | `--endcap` | 0 | End-cap height above the stack (reach check) |
 | `--path-mode` | exact | `exact` (G61) or `blend` (G64) |
 
-### 4.11 Examples matched to the v3 apparatus
+### 4.11 Examples matched to the apparatus
+
+Axial coil wound directly on the v4 example core (no top shoe, so `--flange 0`; Z0 = top of the core's base shoe):
+
+```
+python coil_gcode.py axial --shape trapezoid --w-inner 12.4 --w-outer 24.4 --length 30.4 \
+    --corner-r 3.2 --height 8 --flange 0 --wire 0.5 --turns 60 --pitch 0.52 \
+    --needle-d 1.6 --tool 1 --reach 32 --report coil_turns.csv -o coil.tap
+```
+
+The former dimensions include the 0.2 mm liner (tooth + 0.2 mm all round). Result: 4 layers of 15 turns, as on the v3 former.
+
+v3 examples (on the v3 former and stators):
 
 Axial coil on the modelled former, using the modelled nozzle (1.6 mm tip, 32 mm reach, 1.5 mm top lip):
 
@@ -368,11 +443,11 @@ The C++ build takes exactly the same arguments: replace `python coil_gcode.py` w
 **For each job**
 
 1. Mount the fixture plate in the vise or on the T-slots and find its centre hole. That is X0 Y0.
-2. Set Z0 with the nozzle tip: on the top face of the lower flange (axial), or on the top face of the stack (radial).
-3. Thread the wire: spool → tension pulley (one wrap) → dancer pulley → guide pulley → nozzle.
-4. **Air run.** Raise G54 Z by about 30 mm and run the whole program without wire. Watch the holder arm, the top lip, the clamp nut and the mandrel shoulder.
+2. Set Z0 with the nozzle tip: on the top face of the core's base shoe (v4), on the top face of the lower flange (v3 former), or on the top face of the stack (radial, v3).
+3. Thread the wire: spool → felt tensioner (top eyelet, between the pads, bottom eyelet) → guide pulley → nozzle (v4). In v3: spool → tension pulley (one wrap) → dancer pulley → guide pulley → nozzle.
+4. **Air run.** Raise G54 Z by about 30 mm and run the whole program without wire. Watch the holder arm, the core's base shoe and the nest rim (v4), or the top lip, the clamp nut and the mandrel shoulder (v3).
 5. Restore Z, run the program, and at the first M0 tie the wire start to an anchor post.
-6. Wind the first coil at 30–50 % feed override while you set the brake tension.
+6. Wind the first coil at 30–50 % feed override while you set the tension (v4: tensioner thumbscrew; v3: brake). If the core lifts or shifts in the nest, the tension is too high.
 
 ---
 
@@ -385,7 +460,7 @@ The program positions every turn to 1 µm, so the program is not what limits acc
 3. Compare the measurements with `position_mm` in the report.
 4. A consistent offset in the traverse direction is wire lag. Set `--lead` to cancel it.
 5. A consistent stretch or shrink of the spacing means the wire is bedding differently from its nominal diameter. Adjust `--pitch`, or `--layer-pitch` for the layers.
-6. Scatter that changes from turn to turn points to tension (check the dancer and brake) or backlash.
+6. Scatter that changes from turn to turn points to tension (check the felt tensioner; in v3 the dancer and brake) or backlash.
 
 Turns spaced wider than the wire diameter can slip, because nothing holds them in place. Where that spacing must be held, use self-bonding wire, or a former with grooves cut at the exact pitch. The grooves can be cut on the same mill.
 
@@ -401,6 +476,8 @@ Turns spaced wider than the wire diameter can slip, because nothing holds them i
 | Assembly interference | 0 interferences across all 46 parts (it was 32 before the v3 rebuild) |
 | Constraints | 42 joints, one grounded base per sub-assembly, no unconstrained parts |
 | Parametric rebuild | Volumes identical to the originals (within 0.01 mm³); all sketches fully constrained; parameter changes rebuild without errors |
+| v4 assemblies | Head 22 parts / 21 joints, fixture 13 parts / 12 joints, one grounded base each: 0 interferences. Top assembly: 0 interferences with the nozzle at the outer layer and at the first turn at both ends and both sides of the core |
+| v4 parametric audit | 26 designs, 64 fully constrained sketches, 217 user parameters, no base features, no unhealthy features; nest and hanger rebuild without errors after parameter changes |
 
 ---
 
@@ -410,6 +487,9 @@ Turns spaced wider than the wire diameter can slip, because nothing holds them i
 - **Wire twist.** Each turn adds one twist. Use a long, free wire path, or a swivel-mounted spool for large turn counts.
 - **Former parameters are duplicated** across the three former parts and must be kept in step by hand.
 - **Not yet parametric:** the mandrel, bore sleeve, OD clamp ring and head bracket. Only a bore or outside diameter changes per stator, so the mandrel, bore sleeve and clamp ring are the obvious next conversion.
+- **v4 not yet swept in the collision simulator.** `tests/collision_sim.py` models the v3 head and fixtures; the v4 checks so far are static (outer layer and first turn). Port the simulator to the v4 geometry before the first real coil.
+- **v4 has no radial fixtures.** Radial winding stays shelved; the v3 stator fixtures (`300`, `400`) also clamp the core, which v4 avoids.
+- **Magnet hold not measured.** Four 6 x 3 mm N52 magnets on an SMC or laminated core should hold well above normal wire tension, but check the real core (pull-off force, and whether the material may be magnetised).
 - **Waiting on measurements:** the real nozzle dimensions (shank diameter, tip outside diameter, bore, length) and the stator dimensions from the research group. These will set `nozzle_shank_d`, `reach`, `--needle-d` and the per-stator fixture parts.
 
 ---

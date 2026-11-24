@@ -9,11 +9,14 @@ designed, see `docs/Needle_Winding_System_Guide.md`.
 ## 1. What the system does
 
 The CNC mill becomes a coil winder. The spindle stays **locked and never turns**. A ruby-tipped
-winding nozzle is clamped to the spindle nose, the wire runs down through it, and the mill's X, Y
-and Z axes move the nozzle around a fixed former. The interface turns your coil dimensions into a
-Mach4 program (`.tap` file) that makes those moves.
+winding nozzle hangs from a clamp around the spindle housing (apparatus v4; nothing is held in the
+collet), the wire runs down through it, and the mill's X, Y and Z axes move the nozzle around the
+**motor core**, which sits in a fixture on the table. The interface turns your coil dimensions into
+a Mach4 program (`.tap` file) that makes those moves.
 
-**Supported:** axial-flux coils wound on a former (trapezoid, rectangle or round).
+**Supported:** axial-flux coils wound **directly onto the motor core** (trapezoid, rectangle or
+round tooth outline). The core is held by its base in a shaped pocket with magnets: no screws and
+no clamps touch it.
 
 **Not supported:** winding directly onto stator teeth (radial mode). With the vertical nozzle of
 the current apparatus, that path would drive the nozzle through the stator. The interface does not
@@ -29,15 +32,18 @@ offer it, and radial programs must not be run.
 3. **Keep hands clear while the program runs.** Only reach in when the machine is stopped at a
    pause (M0) and the status shows it is waiting for Cycle Start.
 4. **Wind the first coil of any new setup slowly** (30-50 % feed override).
-5. The bottom turns run only **0.25 mm** above the lower flange. Set Z0 accurately (section 7.3)
-   or the nozzle will drag on the flange.
+5. The bottom turns run only **0.25 mm** above the core's base shoe. Set Z0 accurately
+   (section 7.3) or the nozzle will drag on the shoe.
+6. **The core must be insulated** where the wire touches it (coating, powder coat or a liner).
+   The wire is wound directly onto it, and sharp edges cut through the enamel.
 
 ---
 
 ## 3. What you need
 
-- The CNC mill with Mach4, the v3 needle-winding apparatus (nozzle holder, tensioner, axial
-  former fixture) and a ruby winding nozzle in its sleeve.
+- The CNC mill with Mach4, the v4 needle-winding apparatus (nozzle head on the housing clamp,
+  felt tensioner, core nest for your core) and a ruby winding nozzle in its sleeve.
+- The motor core to wind, insulated, and a core nest made for its base outline.
 - Magnet wire, a micrometer or digital caliper, and a dial indicator for setting up.
 - A Windows PC with the repository (`D:\coilWinder\coilWinder` on the lab PC).
 - To build the programs: Visual Studio with the C++ tools. Python 3 is optional (it runs the
@@ -77,7 +83,7 @@ Buttons: **Generate** makes the program from the values on screen. **Save...** w
 All lengths are in millimetres. Always use a **decimal point** (`0.35`), never a comma (`0,35`):
 a comma is rejected. Fields that do not apply to the chosen shape are greyed out.
 
-**Former** - measure the actual former you will wind on.
+**Former** - in v4 this is the **motor core**: measure the tooth the wire goes around.
 
 | Field | What to enter | Default |
 |---|---|---|
@@ -87,8 +93,8 @@ a comma is rejected. Fields that do not apply to the chosen shape are greyed out
 | Length | Trapezoid or rectangle: length from end to end | 30 |
 | Diameter, round | Round former only: its diameter | 20 |
 | Corner radius | Radius of the former's corners | 3 |
-| Winding window height | Height between the lower flange and the top lip, i.e. the axial thickness of the coil | 8 |
-| Top lip thickness | Thickness of the top lip (used to check the holder clears it) | 1.5 |
+| Winding window height | Height from the top of the core's base shoe to the top of the tooth, i.e. the axial thickness of the coil | 8 |
+| Top lip thickness | **0** for a core without a top shoe (v4). Only used to check that the holder clears the work | 1.5 (set 0) |
 | Winding direction | `ccw` or `cw`, seen from above | ccw |
 
 **Nozzle and machine**
@@ -162,27 +168,34 @@ documenting a coil in a lab book.
 2. In Mach4, enter the nozzle's **tip length** in the tool table under the tool number you used
    in the interface.
 
-### 7.2 Mounting the former
+### 7.2 Mounting the core
 
 1. Mount the universal fixture plate in the vise or on the T-slots.
-2. Fit the lower flange (its spigot locates in the plate's centre hole, the dowel stops it
-   rotating), the core and the top lip, and tighten the M4 screw.
+2. Fit the core nest for your core: its spigot locates in the plate's centre hole, the dowel stops
+   it rotating, and two M4 screws (heads sunk below the top face) hold it to the plate. The nest
+   stays on the plate between coils.
+3. Wipe the pocket clean (no chips: the magnets attract steel swarf).
+4. Check the core's insulation, then drop the core into the pocket base first. The four magnets
+   pull it down; it must sit flat, with its base shoe 0.5 mm proud of the nest. Do not clamp or
+   screw it.
+5. To take a finished core out, lift it straight up, or push it out from below with a pin through
+   the ejector hole in the centre of the plate.
 
 ### 7.3 Setting the work zero (G54)
 
 The program's coordinates are **nozzle tip** positions. Set the zero with the nozzle tip itself:
 
 - **X0 Y0** = the centre of the plate's centre hole (= the centre of the coil).
-- **Z0** = the top face of the lower flange (the bottom of the winding window). Touch off
+- **Z0** = the top face of the core's base shoe (the bottom of the winding window). Touch off
   carefully: it must be accurate to about +/- 0.2 mm.
 
 The program header (top of the `.tap` file and the message box) repeats these instructions.
 
 ### 7.4 Threading the wire
 
-Spool (off the machine, fed from above) > once around the **tension pulley** > over the **dancer
-pulley** > over the **guide pulley** > down through the **nozzle**. Set the brake tension low to
-start with (magnet holder slid mostly away from the disc).
+Spool (off the machine, fed from above) > down through the **felt tensioner** (top eyelet,
+between the two felt pads, bottom eyelet) > over the **guide pulley** > down through the
+**nozzle**. Start with the tensioner's thumbscrew only lightly tightened.
 
 ---
 
@@ -192,8 +205,8 @@ start with (magnet holder slid mostly away from the disc).
 
 1. Without wire, raise G54 Z by **30 mm**.
 2. Load the `.tap` file in Mach4 and run it completely. Press Cycle Start at each pause.
-3. Watch the nozzle and the holder arm around the former, the top lip, the M4 screw head and the
-   anchor posts. Nothing may come close.
+3. Watch the nozzle and the holder arm around the core, the core's base shoe, the nest rim and
+   the anchor posts. Nothing may come close.
 4. Set G54 Z back to its correct value.
 
 ### 8.2 Winding the coil
@@ -201,8 +214,9 @@ start with (magnet holder slid mostly away from the disc).
 1. Load the program and press **Cycle Start**. The nozzle moves to the start point and the
    machine **stops (M0)**.
 2. Tie the wire end to an anchor post and press **Cycle Start**.
-3. Wind at **30-50 % feed override** for the first coil. Adjust the brake so the wire is taut and
-   the dancer sits mid-travel.
+3. Wind at **30-50 % feed override** for the first coil. Turn the tensioner's thumbscrew until
+   the wire stays taut without stretching. If the core lifts or shifts in the nest, the tension
+   is too high.
 4. If you set *Pause every N turns*, the machine stops after each N turns: inspect, then press
    Cycle Start.
 5. At the end the nozzle rises and the machine **stops (M0)**. Secure the finish lead, cut the
@@ -218,7 +232,7 @@ start with (magnet holder slid mostly away from the disc).
 4. **Every turn shifted by the same amount** (in the direction of travel): enter that amount as
    *Lead compensation*.
 5. **Spacing steadily too large or too small**: adjust *Pitch* (or *Layer pitch* for the layers).
-6. **Scatter from turn to turn**: check the tension (brake and dancer) and the machine's backlash
+6. **Scatter from turn to turn**: check the tension (felt tensioner) and the machine's backlash
    compensation in Mach4.
 7. Generate again and wind a new test coil.
 
@@ -247,7 +261,10 @@ a former with grooves cut at the exact pitch.
 
 - **Axial coils only.** Radial (stator tooth) winding needs a redesigned apparatus.
 - The **nozzle values are placeholders** (1.6 mm tip, 32 mm reach) until the real nozzle is
-  measured.
+  measured, and the core nest and example core use placeholder core dimensions. Each core shape
+  needs its own nest (its parameters are in the Fusion design `NWA4-203 Core Nest`).
+- The magnets hold the core against normal wire tension. A core that moves means too much
+  tension (or a core material the magnets hold weakly).
 - The program cannot know how the wire behaves (where exactly it lands, tension, twist): the first
   coils of every new setup are tests. Each turn adds one twist to the wire; for large turn counts,
   mount the spool on a swivel.

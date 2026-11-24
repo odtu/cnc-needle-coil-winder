@@ -59,7 +59,7 @@ static Field fields[] = {
     {L"diameter", L"Diameter, round (mm)", L"20", kEdit, nullptr, 0},
     {L"corner-r", L"Corner radius (mm)", L"3", kEdit, nullptr, 0},
     {L"height", L"Winding window height (mm)", L"8", kEdit, nullptr, 0},
-    {L"flange", L"Top lip thickness (mm)", L"1.5", kEdit, nullptr, 0},
+    {L"flange", L"Top lip thickness (mm)", L"0", kEdit, nullptr, 0},
     {L"direction", L"Winding direction", L"ccw", kCombo, L"ccw|cw", 0},
     // ---- left column: nozzle and machine
     {L"needle-d", L"Nozzle tip OD (mm)", L"1.6", kEdit, nullptr, 0},

@@ -94,7 +94,7 @@ a comma is rejected. Fields that do not apply to the chosen shape are greyed out
 | Diameter, round | Round former only: its diameter | 20 |
 | Corner radius | Radius of the former's corners | 3 |
 | Winding window height | Height from the top of the core's base shoe to the top of the tooth, i.e. the axial thickness of the coil | 8 |
-| Top lip thickness | **0** for a core without a top shoe (v4). Only used to check that the holder clears the work | 1.5 (set 0) |
+| Top lip thickness | **0** for a core without a top shoe (v4). Only used to check that the holder clears the work. Enter 1.5 for the v3 former | 0 |
 | Winding direction | `ccw` or `cw`, seen from above | ccw |
 
 **Nozzle and machine**

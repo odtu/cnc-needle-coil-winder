@@ -7,8 +7,8 @@ coil topologies, built from 3D-printed parts and stock hardware in about a week.
 
 Blue = printed, light grey = aluminium, steel = stock hardware, copper = example coils.
 
-Cost: about 117 USD in parts (about 74 USD with a plywood base and a printed fork), about
-195 USD to buy all stock new. Per-part costs and the shopping list:
+Cost, buying locally in Turkey: about 4,800 TL in parts (about 2,620 TL with a plywood base and a
+printed fork), about 8,510 TL to buy all stock new. Per-part costs and the shopping list:
 [Manual_Winder_MW1_Costs.md](Manual_Winder_MW1_Costs.md).
 
 | Topology | Workholder | Status |

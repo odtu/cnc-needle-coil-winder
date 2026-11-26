@@ -53,6 +53,21 @@ generator turns coil dimensions into Mach4 programs.
    if needed. Still never force-push or rewrite pushed history.
 7. Write everything directly into this repository.
 
+## The machine (photos from the owner, 2026-11-26)
+
+- Desktop **gantry** CNC router: the table is fixed (aluminium T-slot table, **M8 T-nuts**; a
+  machine vise is available) and the gantry/head moves in X, Y and Z. So the nozzle head moves in
+  all three axes relative to the table and to anything standing beside the machine.
+- Z axis: Probotsan Z module, stepper on top, inductive homing sensors. Its inventory label reads
+  "OTOMATIK MODUL 4 DONER EKSEN" (possibly a 4th rotary axis is available - not confirmed).
+- Spindle: air-cooled (fan on the top cap), finned body, held by a clamp on the Z carriage plate.
+- **Spindle mount: 77 mm diameter, 37 mm tall** (owner's measurement). The v5 model still uses
+  the 65 mm placeholder (`hous_d` in `NWA5-101`); with 77 mm the clamp ring OD grows to 97 and the
+  spindle axis offset `ax_x` must go from 60 to at least 67 so the pillar clears the housing.
+  Still unknown: which side of the spindle is free (the Z carriage plate is on one side, the
+  clamp ear and rear web must not hit it), where the 37 mm section sits relative to the collet,
+  the nose/collet nut diameter, the T-slot pitch, and the Z clearance between nose and table.
+
 ## Safety-critical knowledge
 
 - **Radial (stator-tooth) mode is physically unsafe with the current apparatus.** The nozzle is

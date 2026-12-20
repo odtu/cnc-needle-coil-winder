@@ -1,23 +1,24 @@
-Copyright (c) 2026 the coilWinder project contributors. All rights reserved.
+MIT License
 
-This repository (source code, documentation, CAD models, drawings and example
-programs) is confidential research material of the university research group
-that maintains it.
+Copyright (c) 2026 the coilWinder project contributors (ODTU PowerLab)
 
-Permission is granted to members of that research group, and to collaborators
-the group explicitly authorises, to use, copy and modify this material for
-research and teaching within the group.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-No other rights are granted. In particular, the material may not be published,
-redistributed, sublicensed or used commercially without written permission from
-the research group.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-Ownership of results produced with this material may also be governed by the
-university's intellectual-property policy. Check that policy before any
-publication, release or change of licence.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
-THE MATERIAL IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE USE OF THE MATERIAL,
-INCLUDING ANY USE OF THE WINDING APPARATUS OR THE G-CODE IT GENERATES ON A
-MACHINE TOOL.
+"Software" here includes the source code, documentation, CAD models, drawings,
+print files and example programs in this repository.

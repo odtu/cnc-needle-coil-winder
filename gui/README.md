@@ -14,7 +14,8 @@ against the Python one (`tests\parity_test.py`). Both programs must stay in the 
 ## Use
 
 1. Start `build\coilWinderGui.exe`.
-2. Enter the former, wire, nozzle and machine values. They start at the v4 example core plus a
+2. Enter the former, wire, nozzle and machine values. **Controller** is `mach3` for the RoLab
+   machine (pause prompts on the Mach3 status line); choose `mach4` for a Mach4 machine. They start at the v4 example core plus a
    0.2 mm liner (12.4/24.4 x 30.4, R3.2), a top lip of 0, and the placeholder nozzle. Fields that
    do not apply to the chosen shape are greyed out. Leave Pitch, Layer pitch or Gap empty to use
    the generator defaults.

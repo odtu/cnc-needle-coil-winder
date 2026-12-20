@@ -12,7 +12,7 @@ The CNC mill becomes a coil winder. The spindle stays **locked and never turns**
 winding nozzle hangs from a clamp around the spindle housing (apparatus v5; nothing is held in the
 collet), the wire runs down through it, and the mill's X, Y and Z axes move the nozzle around the
 **motor core**, which sits in a fixture on the table. The interface turns your coil dimensions into
-a Mach4 program (`.tap` file) that makes those moves.
+a Mach3 program (`.tap` file) that makes those moves (Mach4 is also supported).
 
 **Supported:** axial-flux coils wound **directly onto the motor core** (trapezoid, rectangle or
 round tooth outline). The core is held by its base in a shaped pocket with magnets: no screws and
@@ -26,7 +26,7 @@ offer it, and radial programs must not be run.
 
 ## 2. Safety - read before every session
 
-1. **Lock out the spindle.** The program sends M5, but also disable the spindle output in Mach4 or
+1. **Lock out the spindle.** The program sends M5, but also disable the spindle output in Mach3 or
    disconnect the VFD. A spindle that starts with wire attached can cause serious injury.
 2. **Always do an air run first** (section 8.1), with Z raised and no wire.
 3. **Keep hands clear while the program runs.** Only reach in when the machine is stopped at a
@@ -41,7 +41,7 @@ offer it, and radial programs must not be run.
 
 ## 3. What you need
 
-- The CNC mill with Mach4, the v5 needle-winding apparatus (printed head frame on the housing
+- The CNC router with Mach3, the v5 needle-winding apparatus (printed head frame on the housing
   clamp, felt tensioner, printed core nest for your core) and a ruby winding nozzle in its sleeve.
 - The motor core to wind, insulated, and a core nest made for its base outline.
 - Magnet wire, a micrometer or digital caliper, and a dial indicator for setting up.
@@ -59,7 +59,7 @@ offer it, and radial programs must not be run.
 
 **If the `build` folder or the programs are missing** (fresh copy from GitHub, another PC, or after
 a code change): double-click **`gui\build.bat`**. It builds both programs into `build\` and checks
-them. Wait for `Done.` and, if Python is installed, `34/34 checks passed`. If it reports
+them. Wait for `Done.` and, if Python is installed, `37/37 checks passed`. If it reports
 `PARITY TEST FAILED`, do not use that build - report it.
 
 ---
@@ -107,10 +107,11 @@ defaults are the v4 example core (12/24 x 30, R3) plus a 0.2 mm liner. For the v
 | Nozzle tip OD | Outer diameter of the nozzle **tip** - measure your nozzle | 1.6 (placeholder) |
 | Nozzle-to-wire gap | Gap kept between the nozzle surface and the wire. Leave empty for 0.25 | empty |
 | Tip to holder underside | Distance from the nozzle tip up to the underside of the holder arm. Used to check the holder never hits the work | 32 |
-| Mach4 tool number | The tool number under which this nozzle's length is stored in Mach4 | 1 |
+| Tool number (G43 H) | The tool number under which this nozzle's length is stored in the Mach3 tool table | 1 |
 | Feed | Winding speed in mm/min | 600 |
 | Safe Z | Height for rapid moves above the work | 40 |
 | Path mode | `blend` (smooth, G64) or `exact` (stops at every corner, G61). Use blend for formers | blend |
+| Controller | `mach3` (the RoLab machine): the reason for each pause is shown on the Mach3 status line. `mach4`: for a Mach4 machine | mach3 |
 
 **Winding**
 
@@ -168,7 +169,7 @@ documenting a coil in a lab book.
 ### 7.1 Before mounting anything
 
 1. Disable the spindle (section 2).
-2. In Mach4, enter the nozzle's **tip length** in the tool table under the tool number you used
+2. In Mach3 (Config > ToolTable), enter the nozzle's **tip length** under the tool number you used
    in the interface.
 
 ### 7.2 Mounting the core
@@ -208,7 +209,8 @@ between the two felt pads, bottom eyelet) > over the **guide pulley** > down thr
 ### 8.1 Air run (always first)
 
 1. Without wire, raise G54 Z by **30 mm**.
-2. Load the `.tap` file in Mach4 and run it completely. Press Cycle Start at each pause.
+2. Load the `.tap` file in Mach3 (File > Load G-Code) and run it completely. Press Cycle Start at
+   each pause.
 3. Watch the nozzle and the holder arm around the core, the core's base shoe, the nest rim and
    the anchor posts. Nothing may come close.
 4. Set G54 Z back to its correct value.
@@ -216,7 +218,7 @@ between the two felt pads, bottom eyelet) > over the **guide pulley** > down thr
 ### 8.2 Winding the coil
 
 1. Load the program and press **Cycle Start**. The nozzle moves to the start point and the
-   machine **stops (M0)**.
+   machine **stops (M0)**. The status line says what to do (`TIE WIRE START TO ANCHOR PIN...`).
 2. Tie the wire end to an anchor post and press **Cycle Start**.
 3. Wind at **30-50 % feed override** for the first coil. Turn the tensioner's thumbscrew until
    the wire stays taut without stretching. If the core lifts or shifts in the nest, the tension
@@ -237,7 +239,7 @@ between the two felt pads, bottom eyelet) > over the **guide pulley** > down thr
    *Lead compensation*.
 5. **Spacing steadily too large or too small**: adjust *Pitch* (or *Layer pitch* for the layers).
 6. **Scatter from turn to turn**: check the tension (felt tensioner) and the machine's backlash
-   compensation in Mach4.
+   compensation in Mach3 (Config > Backlash).
 7. Generate again and wind a new test coil.
 
 Turns spaced wider than the wire diameter can slip. To hold such spacing, use self-bonding wire or
@@ -273,4 +275,4 @@ a former with grooves cut at the exact pitch.
   coils of every new setup are tests. Each turn adds one twist to the wire; for large turn counts,
   mount the spool on a swivel.
 - The interface checks the holder against the former, but not your machine's travel limits:
-  check those in Mach4.
+  check those in Mach3.

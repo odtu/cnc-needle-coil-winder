@@ -66,10 +66,11 @@ static Field fields[] = {
     {L"needle-d", L"Nozzle tip OD (mm)", L"1.6", kEdit, nullptr, 0},
     {L"gap", L"Nozzle-to-wire gap (mm)", L"", kEdit, nullptr, 0},
     {L"reach", L"Tip to holder underside (mm)", L"32", kEdit, nullptr, 0},
-    {L"tool", L"Mach4 tool number", L"1", kEdit, nullptr, 0},
+    {L"tool", L"Tool number (G43 H)", L"1", kEdit, nullptr, 0},
     {L"feed", L"Feed (mm/min)", L"600", kEdit, nullptr, 0},
     {L"safe-z", L"Safe Z (mm)", L"40", kEdit, nullptr, 0},
     {L"path-mode", L"Path mode", L"blend", kCombo, L"blend|exact", 0},
+    {L"controller", L"Controller", L"mach3", kCombo, L"mach3|mach4", 0},
     // ---- right column: winding
     {L"wire", L"Wire dia. incl. enamel (mm)", L"0.5", kEdit, nullptr, 1},
     {L"turns", L"Turns", L"60", kEdit, nullptr, 1},
@@ -287,7 +288,7 @@ static void save() {
     if (!gHaveResult) return;
     wchar_t file[MAX_PATH] = L"coil.tap";
     OPENFILENAMEW of{}; of.lStructSize = sizeof(of); of.hwndOwner = gMain;
-    of.lpstrFilter = L"Mach4 program (*.tap)\0*.tap\0All files (*.*)\0*.*\0";
+    of.lpstrFilter = L"Mach3/Mach4 program (*.tap)\0*.tap\0All files (*.*)\0*.*\0";
     of.lpstrFile = file; of.nMaxFile = MAX_PATH; of.lpstrDefExt = L"tap";
     of.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST;
     if (!GetSaveFileNameW(&of)) return;
@@ -443,7 +444,7 @@ static void createControls(HWND h) {
     mk(L"BUTTON", L"Defaults", BS_PUSHBUTTON | WS_TABSTOP, x1 + 197, y[1], 90, 30, idDefaults);
     EnableWindow(gSave, FALSE);
     y[1] += 44;
-    gRadialNote = mk(L"STATIC", L"Radial (stator tooth) mode is not offered: with the vertical nozzle of the v3 "
+    gRadialNote = mk(L"STATIC", L"Radial (stator tooth) mode is not offered: with the vertical nozzle of the current "
                                 L"apparatus, that path drives the nozzle body through the stator teeth. "
                                 L"See docs/Needle_Winding_System_Guide.md.", SS_LEFT, x1, y[1], colW - 20, 66, -1);
     gStatus = mk(L"STATIC", L"Ready. Enter the coil, then click Generate.", SS_LEFT | SS_ENDELLIPSIS, 10, 0, 600, 20, idStatus);
@@ -458,7 +459,7 @@ static void createControls(HWND h) {
 
 static void layout(HWND h) {
     RECT rc; GetClientRect(h, &rc);
-    int left = S(10 + 2 * colW), formsBottom = S(top0 + 24 + 9 * rowH + 8 + 24 + 7 * rowH + 10);
+    int left = S(10 + 2 * colW), formsBottom = S(top0 + 24 + 9 * rowH + 8 + 24 + 8 * rowH + 10);
     MoveWindow(gPreview, left, S(10), std::max(S(200), (int)rc.right - left - S(10)), std::max(S(200), formsBottom - S(10)), TRUE);
     MoveWindow(gStatus, S(10), formsBottom + S(4), rc.right - S(20), S(22), TRUE);
     int oy = formsBottom + S(30);

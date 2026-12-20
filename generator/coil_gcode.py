@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-coil_gcode.py  -  Precision needle-winding G-code generator for a 3-axis CNC mill (Mach4)
+coil_gcode.py  -  Precision needle-winding G-code generator for a 3-axis CNC (Mach3 or Mach4)
 
 The spindle is NOT used. A ruby winding nozzle on a holder is moved by X/Y/Z around a
 fixed former (axial flux coils) or around stator teeth (radial flux coils).
@@ -12,6 +12,9 @@ Output is plain G0/G1 only. C++ twin: coil_gcode.cpp (byte-identical output).
 v2: strict input validation, tooth exit on the coil's outside, --pause-between keeps the
 crossover arc (v1 drove straight across and could hit the stator clamp nut).
 v1 is kept in legacy/ and under the git tag generator-v1.
+v3: --controller mach3 (default) | mach4. Mach3 output shows the operator prompts before each
+M0 as (MSG,...) on the status line and names the controller in the header. Mach4 output is
+byte-identical to v2 (git tag generator-v2).
 
 All units mm. Work zero (G54) is taken with the NOZZLE TIP:
   axial : X0 Y0 = coil centre,   Z0 = bottom of the winding window (lower flange face)
@@ -115,13 +118,16 @@ class Pitch:
         return self.vals[min(k, len(self.vals) - 1)]
 
 class GCode:
-    def __init__(self, feed, safeZ, tool=0, exact=False):
+    def __init__(self, feed, safeZ, tool=0, exact=False, controller="mach3"):
         self.lines, self.feed, self.safeZ, self.last = [], feed, safeZ, None
-        self.tool, self.exact = tool, exact
+        self.tool, self.exact, self.mach3 = tool, exact, controller == "mach3"
         self.path = []          # for previews: list of (x, y, z, isRapid)
     def lineNo(self): return len(self.lines) + 2       # 1-based file line of the next block
     def c(self, txt): self.lines.append(f"({txt})")
     def raw(self, txt): self.lines.append(txt)
+    def msg(self, txt):
+        """Operator prompt: Mach3 shows (MSG,...) on its status line; Mach4 gets a plain comment."""
+        self.lines.append(f"(MSG,{txt})" if self.mach3 else f"({txt})")
     def g0(self, x=None, y=None, z=None):
         self.lines.append("G0" + "".join(f" {a}{f3(v)}" for a, v in (("X", x), ("Y", y), ("Z", z)) if v is not None))
         self._track(x, y, z, True)
@@ -138,6 +144,7 @@ class GCode:
     def header(self, title, notes):
         self.c(title)
         for n in notes: self.c(n)
+        if self.mach3: self.c("CONTROLLER MACH3")
         self.raw("G21 G90 G17 G94 G40 G49 G80")
         self.raw("G54")
         self.raw("M5 (SPINDLE MUST STAY OFF - NEEDLE WINDING)")
@@ -149,7 +156,7 @@ class GCode:
         self.g0(z=self.safeZ)
         self.raw("M5")
         if self.tool: self.raw("G49")
-        self.c("WINDING COMPLETE - SECURE WIRE END, THEN CUT")
+        self.msg("WINDING COMPLETE - SECURE WIRE END, THEN CUT")
         self.raw("M0")
         self.raw("M30")
     def save(self, fn):
@@ -200,7 +207,7 @@ def reportRows(tooth, turns, lines):
 
 def pauseCheck(g, a, j, n):
     if a.pauseEvery > 0 and (j + 1) % a.pauseEvery == 0 and j + 1 < n:
-        g.c(f"{j + 1} TURNS DONE - INSPECT / MEASURE PITCH, THEN CYCLE START"); g.raw("M0")
+        g.msg(f"{j + 1} TURNS DONE - INSPECT / MEASURE PITCH, THEN CYCLE START"); g.raw("M0")
 
 # ------------------------------------------------------ 2D outline geometry
 def lineOffsetPoly(poly, d):
@@ -314,7 +321,7 @@ def genAxial(a):
     build = (layers - 1) * a.layerPitch + a.wire
     warns += reachCheck(a.reach, a.wire / 2 - abs(a.lead), a.height + a.flange)
     for w in warns: print(w)
-    g = GCode(a.feed, a.safeZ, a.tool, a.pathMode == "exact")
+    g = GCode(a.feed, a.safeZ, a.tool, a.pathMode == "exact", a.controller)
     perLayer = [sum(1 for t in turns if t[0] == L) for L in range(layers)]
     g.header("AXIAL FLUX COIL - NEEDLE WINDING", warns + [
         f"Shape {a.shape}  turns {a.turns}  wire {f3(a.wire)} mm  window {f3(a.height)} mm",
@@ -340,7 +347,7 @@ def genAxial(a):
         if j == 0:
             g.g0(x=start[0], y=start[1]); g.g0(z=z0 + 5)
             g.g1(start[0], start[1], z0)
-            g.c("TIE WIRE START TO ANCHOR PIN, THEN CYCLE START"); g.raw("M0")
+            g.msg("TIE WIRE START TO ANCHOR PIN, THEN CYCLE START"); g.raw("M0")
         elif turns[j - 1][0] != L:
             g.c(f"LAYER {L + 1}  {'UP' if d > 0 else 'DOWN'}")
             g.g1(start[0], start[1], z0)
@@ -419,7 +426,7 @@ def genRadial(a):
 
     top = 0.0; bot = -a.stack
     warns += reachCheck(a.reach, bot - build - a.zGap, top + build + a.zGap + a.endcap)
-    g = GCode(a.feed, a.safeZ, a.tool, a.pathMode != "blend")
+    g = GCode(a.feed, a.safeZ, a.tool, a.pathMode != "blend", a.controller)
     perLayer = [sum(1 for t in turns if t[0] == L) for L in range(layers)]
     notes = [f"Slots {a.slots}  teeth {','.join(map(str, teeth))}  turns/tooth {len(turns)}",
              f"Wire {f3(a.wire)} mm  pitch {pitch.desc}  layer pitch {f3(a.layerPitch)}",
@@ -455,7 +462,7 @@ def genRadial(a):
                 x, y = xy(theta, r, aa)
                 if k == 0 or a.separateCoils:
                     g.g0(x=x, y=y); g.g0(z=zt + 3); g.g1(x, y, zt)
-                    g.c(f"TOOTH {tooth}: TIE WIRE START TO ANCHOR PIN, THEN CYCLE START"); g.raw("M0")
+                    g.msg(f"TOOTH {tooth}: TIE WIRE START TO ANCHOR PIN, THEN CYCLE START"); g.raw("M0")
                 else:
                     g.g1(x, y, a.crossZ)        # crossover arrives above stack
                     g.g1(x, y, zt)
@@ -481,10 +488,10 @@ def genRadial(a):
         g.g1(x, y, a.crossZ)
         if a.separateCoils and k < len(teeth) - 1:
             g.g0(z=a.safeZ)
-            g.c(f"TOOTH {tooth} DONE: TIE OFF FINISH LEAD, CUT, THEN CYCLE START"); g.raw("M0")
+            g.msg(f"TOOTH {tooth} DONE: TIE OFF FINISH LEAD, CUT, THEN CYCLE START"); g.raw("M0")
         elif k < len(teeth) - 1:
             if a.pauseBetween:    # pause, then still follow the crossover arc
-                g.c("ROUTE / TAPE CROSSOVER WIRE, THEN CYCLE START"); g.raw("M0")
+                g.msg("ROUTE / TAPE CROSSOVER WIRE, THEN CYCLE START"); g.raw("M0")
             nth = math.radians(a.angle0 + (teeth[k + 1] - 1) * 360.0 / a.slots)
             steps = max(2, int(abs(math.degrees(nth - theta)) / 10))
             for i in range(1, steps):
@@ -528,7 +535,8 @@ def main():
         p.add_argument("--clearance", type=finiteFloat, default=None, help="wire surface -> needle centre (default needle-d/2 + gap)")
         p.add_argument("--feed", type=finiteFloat, default=600, help="winding feed mm/min")
         p.add_argument("--safe-z", type=finiteFloat, default=40)
-        p.add_argument("--tool", type=int32, default=0, help="Mach4 tool number of the nozzle (emits G43 H#)")
+        p.add_argument("--tool", type=int32, default=0, help="Mach3/Mach4 tool number of the nozzle (emits G43 H#)")
+        p.add_argument("--controller", choices=["mach3", "mach4"], default="mach3", help="CNC controller: mach3 (prompts as (MSG,...)) or mach4")
         p.add_argument("--reach", type=finiteFloat, default=0, help="nozzle tip to holder-arm bottom (mm), 0 = no check")
         p.add_argument("--pause-every", type=int32, default=0, help="M0 every N turns for inspection")
         p.add_argument("--report", default=None, help="write per-turn CSV report")

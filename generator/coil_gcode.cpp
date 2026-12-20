@@ -1,9 +1,12 @@
-// coil_gcode.cpp - Precision needle-winding G-code generator for a 3-axis CNC mill (Mach4)
+// coil_gcode.cpp - Precision needle-winding G-code generator for a 3-axis CNC (Mach3 or Mach4)
 //
 // C++17 twin of coil_gcode.py: same algorithms, same options, byte-identical output.
 // v2: strict input validation, tooth exit on the coil's outside, --pause-between keeps the
 //     crossover arc (v1 drove straight across and could hit the stator clamp nut).
 //     v1 is kept in legacy/ and under the git tag generator-v1.
+// v3: --controller mach3 (default) | mach4. Mach3 output shows the operator prompts before each
+//     M0 as (MSG,...) on the status line and names the controller in the header. Mach4 output is
+//     byte-identical to v2 (git tag generator-v2).
 // Build:   g++ -O2 -std=c++17 -o coil_gcode coil_gcode.cpp
 //          (MSVC: cl /O2 /std:c++17 /EHsc coil_gcode.cpp)
 //
@@ -157,12 +160,14 @@ struct Pitch {
 
 class GCode {
 public:
-    GCode(double feed, double safeZ, int tool, bool exact)
-        : feedRate(feed), safeHeight(safeZ), toolNumber(tool), exactStop(exact) {}
+    GCode(double feed, double safeZ, int tool, bool exact, bool mach3)
+        : feedRate(feed), safeHeight(safeZ), toolNumber(tool), exactStop(exact), mach3Mode(mach3) {}
 
     size_t lineNo() const { return outLines.size() + 2; }
     void c(const std::string& t) { outLines.push_back("(" + t + ")"); }
     void raw(const std::string& t) { outLines.push_back(t); }
+    // operator prompt: Mach3 shows (MSG,...) on its status line; Mach4 gets a plain comment
+    void msg(const std::string& t) { outLines.push_back((mach3Mode ? "(MSG," : "(") + t + ")"); }
     void g0z(double z) { outLines.push_back("G0 Z" + f3(z)); }
     void g0xy(double x, double y) { outLines.push_back("G0 X" + f3(x) + " Y" + f3(y)); }
     void g1(double x, double y, double z) {
@@ -173,6 +178,7 @@ public:
     void header(const std::string& title, const std::vector<std::string>& notes) {
         c(title);
         for (auto& n : notes) c(n);
+        if (mach3Mode) c("CONTROLLER MACH3");
         raw("G21 G90 G17 G94 G40 G49 G80");
         raw("G54");
         raw("M5 (SPINDLE MUST STAY OFF - NEEDLE WINDING)");
@@ -184,7 +190,7 @@ public:
         g0z(safeHeight);
         raw("M5");
         if (toolNumber) raw("G49");
-        c("WINDING COMPLETE - SECURE WIRE END, THEN CUT");
+        msg("WINDING COMPLETE - SECURE WIRE END, THEN CUT");
         raw("M0");
         raw("M30");
     }
@@ -203,6 +209,7 @@ private:
     double feedRate, safeHeight;
     int toolNumber;
     bool exactStop;
+    bool mach3Mode;
     bool feedWritten = false;
 };
 
@@ -263,9 +270,15 @@ static void reportRows(Rows& rows, int tooth, const std::vector<Turn>& turns, co
     }
 }
 
+static bool isMach3(const Args& a) {
+    std::string c = a.str("controller", "mach3");
+    if (c != "mach3" && c != "mach4") die("--controller must be mach3 or mach4");
+    return c == "mach3";
+}
+
 static void pauseCheck(GCode& g, int every, size_t j, size_t n) {
     if (every > 0 && (j + 1) % every == 0 && j + 1 < n) {
-        g.c(std::to_string(j + 1) + " TURNS DONE - INSPECT / MEASURE PITCH, THEN CYCLE START");
+        g.msg(std::to_string(j + 1) + " TURNS DONE - INSPECT / MEASURE PITCH, THEN CYCLE START");
         g.raw("M0");
     }
 }
@@ -433,7 +446,7 @@ static GCode genAxial(const Args& a, Rows& rows) {
     warns.insert(warns.end(), rc.begin(), rc.end());
     for (auto& w : warns) std::cout << w << "\n";
 
-    GCode g(feed, a.num("safe-z", 40), a.integer("tool", 0), pathMode == "exact");
+    GCode g(feed, a.num("safe-z", 40), a.integer("tool", 0), pathMode == "exact", isMach3(a));
     std::vector<int> perLayer(layers, 0);
     for (auto& t : turns) perLayer[t.L]++;
     std::vector<std::string> notes = warns;
@@ -467,7 +480,7 @@ static GCode genAxial(const Args& a, Rows& rows) {
         if (j == 0) {
             g.g0xy(start.x, start.y); g.g0z(z0 + 5);
             g.g1(start.x, start.y, z0);
-            g.c("TIE WIRE START TO ANCHOR PIN, THEN CYCLE START"); g.raw("M0");
+            g.msg("TIE WIRE START TO ANCHOR PIN, THEN CYCLE START"); g.raw("M0");
         } else if (turns[j - 1].L != t.L) {
             g.c("LAYER " + std::to_string(t.L + 1) + "  " + (t.d > 0 ? "UP" : "DOWN"));
             g.g1(start.x, start.y, z0);
@@ -585,7 +598,7 @@ static GCode genRadial(const Args& a, Rows& rows) {
     warns.insert(warns.end(), rc.begin(), rc.end());
 
     double safeZ = a.num("safe-z", 40);
-    GCode g(feed, safeZ, a.integer("tool", 0), pathMode == "exact");
+    GCode g(feed, safeZ, a.integer("tool", 0), pathMode == "exact", isMach3(a));
     std::vector<int> perLayer(layers, 0);
     for (auto& t : turns) perLayer[t.L]++;
     std::vector<std::string> notes = {
@@ -623,7 +636,7 @@ static GCode genRadial(const Args& a, Rows& rows) {
                 Pt p = xy(theta, r, aa);
                 if (k == 0 || separate) {
                     g.g0xy(p.x, p.y); g.g0z(zt + 3); g.g1(p.x, p.y, zt);
-                    g.c("TOOTH " + std::to_string(tooth) + ": TIE WIRE START TO ANCHOR PIN, THEN CYCLE START"); g.raw("M0");
+                    g.msg("TOOTH " + std::to_string(tooth) + ": TIE WIRE START TO ANCHOR PIN, THEN CYCLE START"); g.raw("M0");
                 } else {
                     g.g1(p.x, p.y, crossZ);
                     g.g1(p.x, p.y, zt);
@@ -651,10 +664,10 @@ static GCode genRadial(const Args& a, Rows& rows) {
         g.g1(p.x, p.y, crossZ);
         if (separate && k + 1 < teeth.size()) {
             g.g0z(safeZ);
-            g.c("TOOTH " + std::to_string(tooth) + " DONE: TIE OFF FINISH LEAD, CUT, THEN CYCLE START"); g.raw("M0");
+            g.msg("TOOTH " + std::to_string(tooth) + " DONE: TIE OFF FINISH LEAD, CUT, THEN CYCLE START"); g.raw("M0");
         } else if (k + 1 < teeth.size()) {
             if (pauseBetween) {
-                g.c("ROUTE / TAPE CROSSOVER WIRE, THEN CYCLE START"); g.raw("M0");
+                g.msg("ROUTE / TAPE CROSSOVER WIRE, THEN CYCLE START"); g.raw("M0");
             }
             double nth = (angle0 + (teeth[k + 1] - 1) * 360.0 / slots) * pi / 180.0;
             int steps = std::max(2, (int)(std::fabs((nth - theta) * 180.0 / pi) / 10));
@@ -671,7 +684,7 @@ static GCode genRadial(const Args& a, Rows& rows) {
 // ------------------------------------------------------------------ main
 static void usage() {
     std::cout <<
-R"(coil_gcode - precision needle-winding G-code for a 3-axis CNC (Mach4). Units mm.
+R"(coil_gcode - precision needle-winding G-code for a 3-axis CNC (Mach3 or Mach4). Units mm.
 
   coil_gcode axial  [options]   coil on a fixed former (trapezoid | rect | round)
   coil_gcode radial [options]   concentrated coils wound on stator teeth
@@ -681,7 +694,7 @@ Spacing: --pitch 0.42 | --pitch "10*0.40,5*0.55,0.40" | --pitch-file f.txt
          --lead 0  --report turns.csv  --pause-every N
 Common:  --wire 0.5  --turns 60  --needle-d 1.2  --gap 0.25
          --clearance (default needle-d/2 + gap)  --feed 600  --safe-z 40
-         --tool N (G43 H#)  --reach 0  -o coil.tap
+         --tool N (G43 H#)  --reach 0  --controller mach3|mach4  -o coil.tap
 Axial:   --shape trapezoid  --w-inner 12  --w-outer 24  --length 30
          --diameter 20  --corner-r 3  --height 8  --flange 2  --direction ccw|cw
          --lay step|helical  --step-zone 0.1  --seg-per-90 8  --path-mode blend|exact
@@ -701,7 +714,7 @@ int main(int argc, char** argv) {
     const std::set<std::string> commonOpts = {
         "wire", "turns", "pitch", "pitch-file", "pitch-factor", "layer-pitch",
         "lead", "needle-d", "gap", "clearance", "feed", "safe-z", "tool",
-        "reach", "pause-every", "report", "out", "path-mode"
+        "reach", "pause-every", "report", "out", "path-mode", "controller"
     };
     const std::set<std::string> axialOpts = {
         "shape", "w-inner", "w-outer", "length", "diameter", "corner-r",
@@ -735,6 +748,7 @@ int main(int argc, char** argv) {
         a.kv[k] = argv[++i];
     }
 
+    isMach3(a);     // validate --controller before generating, like the Python argument parser
     Rows rows;
     GCode g = mode == "axial" ? genAxial(a, rows) : genRadial(a, rows);
     std::string out = a.str("out", "coil.tap");

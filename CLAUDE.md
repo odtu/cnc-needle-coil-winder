@@ -1,19 +1,23 @@
 # CLAUDE.md - coilWinder
 
-Needle winding of motor coils on a 3-axis CNC mill (Mach4), for the small axial- and radial-flux
-motors of a university research group's robotic actuators. Private repository, internal research
-use (see LICENSE). The spindle is locked; a ruby winding nozzle, hung from a clamp on the spindle
-housing (apparatus v5, printable), is moved by X/Y/Z around the motor core, which is wound directly. A G-code
-generator turns coil dimensions into Mach4 programs.
+Needle winding of motor coils on a 3-axis CNC router (Mach3), for the small axial-flux motors
+and actuators of ODTU PowerLab. **Public repository `odtu/cnc-needle-coil-winder`, MIT licence**,
+the CNC side of mini project 05 in `odtu/mini-projects` (private, Turkish; mentors Elif,
+Abdulkadir, Halit = the owner). Sibling project: `odtu/axial-flux-coil-winder` (browser-based
+winder for an Ender 3, MIT). The spindle is locked; a ruby winding nozzle, hung from a clamp on the
+spindle housing (apparatus v5, printable), is moved by X/Y/Z around the motor core, which is wound
+directly. A G-code generator turns coil dimensions into Mach3 programs (Mach4 optional).
 
 ## Layout
 
-- `generator/coil_gcode.py` and `generator/coil_gcode.cpp` - the generator (v2), Python and C++
-  twins with **byte-identical output**. `generator/legacy/` keeps v1 and the contributed
-  `coil_gcode_fixed.cpp` that v2 was merged from (git tag `generator-v1` = last v1 commit).
+- `generator/coil_gcode.py` and `generator/coil_gcode.cpp` - the generator (v3), Python and C++
+  twins with **byte-identical output**. `--controller mach3` (default): operator prompts before
+  each M0 as `(MSG,...)` and a `(CONTROLLER MACH3)` header line; `mach4`: byte-identical to v2.
+  `generator/legacy/` keeps v1 and the contributed `coil_gcode_fixed.cpp`; git tags
+  `generator-v1` and `generator-v2` = last commit of each version.
 - `gui/coilWinderGui.cpp` - Win32 interface (axial mode only). It runs `build/coil_gcode.exe`;
   it must not contain its own copy of the winding algorithms.
-- `tests/parity_test.py` - Python vs C++: 13 output configurations + 21 invalid inputs (34 checks).
+- `tests/parity_test.py` - Python vs C++: 15 output configurations + 22 invalid inputs (37 checks).
 - `tests/collision_sim.py` - sweeps the nozzle head along a program against the fixtures and the
   growing coil. `--apparatus v5` (default; printable head + core fixture, axial only), `v4`, or `v3` (v3 head,
   former and stator fixtures); `--w-inner/--w-outer/--length/--corner-r` = the former given to the
@@ -35,13 +39,13 @@ generator turns coil dimensions into Mach4 programs.
   (finds MSVC via vswhere; Visual Studio 18 Community is installed on the lab PC). A
   "'vswhere.exe' is not recognized" line from vcvars64/VsDevCmd is harmless: it appears when
   NoDefaultCurrentDirectoryInExePath=1 is set (as in Claude Code's shell) and the build still works.
-- Parity test alone: `python tests\parity_test.py --cpp build\coil_gcode.exe` -> must print 34/34.
+- Parity test alone: `python tests\parity_test.py --cpp build\coil_gcode.exe` -> must print 37/37.
 - Python generator: `python generator\coil_gcode.py axial --help`.
 
 ## Rules for every change
 
 1. **Python and C++ generators stay byte-identical.** Any generator change goes into both, then
-   run the parity test (34/34) before committing. Add a parity configuration for new options.
+   run the parity test (37/37) before committing. Add a parity configuration for new options.
 2. **Never change G-code output by accident.** For refactors, compare old/new output on all
    parity configurations. Regenerate `examples/` only for intended behaviour changes.
 3. **Code identifiers are camelCase** (types PascalCase). Command-line flags stay kebab-case
@@ -58,6 +62,7 @@ generator turns coil dimensions into Mach4 programs.
 - Desktop **gantry** CNC router: the table is fixed (aluminium T-slot table, **M8 T-nuts**; a
   machine vise is available) and the gantry/head moves in X, Y and Z. So the nozzle head moves in
   all three axes relative to the table and to anything standing beside the machine.
+- RoLab (Afsar hoca's lab) machine, controller **Mach3** (per the project 05 README).
 - Z axis: Probotsan Z module, stepper on top, inductive homing sensors. Its inventory label reads
   "OTOMATIK MODUL 4 DONER EKSEN" (possibly a 4th rotary axis is available - not confirmed).
 - Spindle: air-cooled (fan on the top cap), finned body, held by a clamp on the Z carriage plate.

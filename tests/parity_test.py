@@ -39,6 +39,9 @@ configs = [
      "--turns", "40", "--needle-d", "0.8", "--teeth", "1,4,7,10,13,16", "--pattern", "+,-"],
     ["radial", "--slots", "12", "--tooth-w", "4", "--stack", "10", "--r-start", "15", "--r-end", "22", "--wire", "0.35",
      "--turns", "40", "--needle-d", "1.0", "--teeth", "1,4,7,10", "--pattern", "+,-", "--pause-between"],
+    ["axial", "--controller", "mach4", "--pause-every", "10", "--tool", "1", "--reach", "32"],
+    ["radial", "--controller", "mach4", "--slots", "12", "--tooth-w", "4", "--stack", "10", "--r-start", "15", "--r-end", "22",
+     "--wire", "0.35", "--turns", "20", "--needle-d", "1.0", "--teeth", "1,4", "--separate-coils", "--pause-every", "5"],
 ]
 
 # invalid input: both versions must stop with the same message (exit code 1)
@@ -51,7 +54,7 @@ errorCases = [
 ]
 # rejected by both, wording may differ (Python argparse formats its own errors)
 rejectCases = [["radial", "--wire", "0,35"], ["radial", "--teeht", "1,4"], ["radial", "--height", "8"],
-               ["axial", "--wire", "nan"], ["axial", "--turns", "99999999999"]]
+               ["axial", "--wire", "nan"], ["axial", "--turns", "99999999999"], ["axial", "--controller", "mach2"]]
 
 def buildCpp(tmp):
     exe = os.path.join(tmp, "coil_gcode.exe" if os.name == "nt" else "coil_gcode")

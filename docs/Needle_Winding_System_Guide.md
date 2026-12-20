@@ -1,12 +1,12 @@
-# Needle Winding on a 3-Axis CNC Mill
+# Needle Winding on a 3-Axis CNC Router
 
 **Design and G-code generator guide**
 
 ![Axial coil path](images/preview_axial.png)
 
-Fusion project: `Coil_Winding_System › Needle Winding Apparatus v3`
+Fusion project: `Coil_Winding_System › Needle Winding Apparatus v5` (current; v4 and v3 kept)
 Generator: `coil_gcode.py` (Python 3) and `coil_gcode.cpp` (C++17), which produce byte-identical output
-Controller: Mach4, plain G-code (G0/G1 only)
+Controller: Mach3 (default) or Mach4 (`--controller`), plain G-code (G0/G1 only)
 
 ---
 
@@ -21,7 +21,7 @@ Two kinds of coil are supported:
 | `axial` | A coil wound on a fixed former (trapezoid, rectangle or round) | Air-core or bobbin coils for axial-flux motors |
 | `radial` | Concentrated coils wound directly onto the teeth of a stator | Outrunner and inrunner radial-flux stators |
 
-The project has two halves, which are described separately below. The **apparatus** (Section 3) is the hardware that holds the nozzle, tensions the wire and holds the workpiece. The **generator** (Section 4) turns coil dimensions into a Mach4 program, with control over the distance between every individual turn.
+The project has two halves, which are described separately below. The **apparatus** (Section 3) is the hardware that holds the nozzle, tensions the wire and holds the workpiece. The **generator** (Section 4) turns coil dimensions into a Mach3 (or Mach4) program, with control over the distance between every individual turn.
 
 ---
 
@@ -409,7 +409,7 @@ Files are written with CRLF line endings, wrapped in `%`, with coordinates to 0.
 
 ### 4.9 Turn report
 
-`--report turns.csv` writes one row per turn: `tooth, turn, layer, position_mm, pitch_to_next_mm, gcode_line`. Position is the wire-centre Z (axial) or r (radial). `gcode_line` is the line of the program where that turn starts, so you can jump straight to it in Mach4. The report doubles as a record of each wound coil and as the reference for calibration measurements.
+`--report turns.csv` writes one row per turn: `tooth, turn, layer, position_mm, pitch_to_next_mm, gcode_line`. Position is the wire-centre Z (axial) or r (radial). `gcode_line` is the line of the program where that turn starts, so you can jump straight to it in Mach3 (Run From Here). The report doubles as a record of each wound coil and as the reference for calibration measurements.
 
 ### 4.10 Option reference
 
@@ -427,7 +427,8 @@ Files are written with CRLF line endings, wrapped in `%`, with coordinates to 0.
 | `--clearance` | auto | Override: wire surface to nozzle centre |
 | `--feed` | 600 | Winding feed rate (mm/min) |
 | `--safe-z` | 40 | Retract height |
-| `--tool` | 0 | Mach4 tool number for the nozzle (emits `G43 H#`) |
+| `--tool` | 0 | Tool number for the nozzle (emits `G43 H#`) |
+| `--controller` | mach3 | `mach3`: operator prompts before each `M0` as `(MSG,...)` on the status line, controller named in the header. `mach4`: plain comments (identical to generator v2) |
 | `--reach` | 0 | Nozzle tip to holder bottom; 0 turns the check off |
 | `--pause-every` | 0 | M0 every N turns |
 | `--report` | none | Per-turn CSV report |
@@ -509,22 +510,27 @@ The C++ build takes exactly the same arguments: replace `python coil_gcode.py` w
 
 ---
 
-## 5. Running on Mach4
+## 5. Running on Mach3
+
+The RoLab machine is a desktop gantry router driven by **Mach3**; the generator writes Mach3
+programs by default (`--controller mach3`). For a Mach4 machine add `--controller mach4`: the
+moves are identical, only the operator prompts are written as plain comments.
 
 **Before the first program**
 
-1. **Lock out the spindle.** The program sends M5, but also disable the spindle output in Mach4 or disconnect the VFD. A spindle that starts with wire attached is dangerous.
-2. **Enter backlash compensation.** Measure the backlash on X, Y and Z with a dial indicator and enter it in Mach4. Winding reverses direction constantly: at every layer, and around every tooth.
-3. **Set nozzle tool lengths.** Give each nozzle and sleeve combination a tool number and touch off its tip. After that, nozzles can be swapped without re-zeroing, using `--tool`.
+1. **Lock out the spindle.** The program sends M5, but also disable the spindle output in Mach3 (Config > Ports and Pins > Spindle Setup) or disconnect the VFD. A spindle that starts with wire attached is dangerous.
+2. **Enter backlash compensation.** Measure the backlash on X, Y and Z with a dial indicator and enter it in Mach3 (Config > Backlash, then enable it). Winding reverses direction constantly: at every layer, and around every tooth.
+3. **Set nozzle tool lengths.** Give each nozzle a tool number and enter its tip length in the Mach3 tool table (Config > ToolTable, or the Tool Table button on the Offsets screen). The program calls it with `G43 H#` (`--tool`), so nozzles can be swapped without re-zeroing.
+4. **Path mode.** The default `--path-mode blend` writes `G64` (constant velocity): Mach3 rounds tiny corners for smooth motion. Use `--path-mode exact` (`G61`) if a coil needs sharp corners.
 
 **For each job**
 
 1. Mount the fixture plate in the vise or on the T-slots and find its centre hole. That is X0 Y0.
-2. Set Z0 with the nozzle tip: on the top face of the core's base shoe (v4), on the top face of the lower flange (v3 former), or on the top face of the stack (radial, v3).
-3. Thread the wire: spool → felt tensioner (top eyelet, between the pads, bottom eyelet) → guide pulley → nozzle (v4). In v3: spool → tension pulley (one wrap) → dancer pulley → guide pulley → nozzle.
-4. **Air run.** Raise G54 Z by about 30 mm and run the whole program without wire. Watch the holder arm, the core's base shoe and the nest rim (v4), or the top lip, the clamp nut and the mandrel shoulder (v3).
-5. Restore Z, run the program, and at the first M0 tie the wire start to an anchor post.
-6. Wind the first coil at 30–50 % feed override while you set the tension (v4: tensioner thumbscrew; v3: brake). If the core lifts or shifts in the nest, the tension is too high.
+2. Set Z0 with the nozzle tip: on the top face of the core's base shoe (v4/v5), on the top face of the lower flange (v3 former), or on the top face of the stack (radial, v3).
+3. Thread the wire: spool on the wire stand > eyelets on the boom > felt tensioner (top eyelet, between the pads, bottom eyelet) > guide pulley > nozzle (v5). In v3: spool > tension pulley (one wrap) > dancer pulley > guide pulley > nozzle.
+4. Load the program (File > Load G-Code). **Air run:** raise G54 Z by about 30 mm and run the whole program without wire. Watch the holder, the core's base shoe and the nest rim (v4/v5), or the top lip, the clamp nut and the mandrel shoulder (v3).
+5. Restore Z and run the program. At every `M0` the machine stops and the reason is shown on the Mach3 status line (the `(MSG,...)` lines): at the first one, tie the wire start to an anchor post, then press Cycle Start.
+6. Wind the first coil at 30-50 % feed override while you set the tension (tensioner thumbscrew; v3: brake). If the core lifts or shifts in the nest, the tension is too high.
 
 ---
 
@@ -547,7 +553,7 @@ Turns spaced wider than the wire diameter can slip, because nothing holds them i
 
 | Item | Result |
 |---|---|
-| Python and C++ outputs | Byte-identical G-code, console output and reports on 13 configurations covering every option; the same 21 invalid inputs rejected by both |
+| Python and C++ outputs | Byte-identical G-code, console output and reports on 15 configurations covering every option (Mach3 and Mach4); the same 22 invalid inputs rejected by both. Mach4 output of v3 is byte-identical to v2 on all 13 earlier configurations |
 | Turn spacing | An independent parser confirmed every within-layer gap on a mixed schedule to 0.000 µm, and the lead applied on 60 of 60 turns |
 | Step lay | 97 % of moves lie exactly on their turn's Z; the remainder fall inside crossover zones only |
 | Assembly interference | 0 interferences across all 46 parts (it was 32 before the v3 rebuild) |
@@ -582,9 +588,9 @@ Turns spaced wider than the wire diameter can slip, because nothing holds them i
 | `examples/example_axial_small_trapezoid.tap` and `_turns.csv` | Example axial program and its turn report |
 | `examples/example_radial_5010_phaseA.tap` and `_turns.csv` | Example radial program (phase A) and its turn report |
 | `docs/images/` | Path previews |
-| `generator/legacy/` | Generator v1 and the contributed `coil_gcode_fixed.cpp` that v2 was merged from, kept for reference (also git tag `generator-v1`) |
+| `generator/legacy/` | Generator v1 and the contributed `coil_gcode_fixed.cpp` that v2 was merged from, kept for reference (git tags `generator-v1`, `generator-v2`) |
 | `gui/` | Windows interface for the C++ generator (axial mode); see `gui/README.md` |
-| `tests/parity_test.py` | Builds the C++ generator and checks it against the Python one: 13 output configurations plus 21 invalid inputs. Run it after every generator change |
+| `tests/parity_test.py` | Builds the C++ generator and checks it against the Python one: 15 output configurations plus 22 invalid inputs. Run it after every generator change |
 | `cad/` | Fusion archive, STEP exports and the earlier concept models (see `cad/README.md`) |
 
-The Fusion cloud project `Coil_Winding_System › Needle Winding Apparatus v3` is the master copy of the CAD. The files in `cad/` are exported snapshots of it.
+The Fusion cloud project `Coil_Winding_System` (folder `Needle Winding Apparatus v5`, plus v4 and v3) is the master copy of the CAD. The files in `cad/` are exported snapshots of it.

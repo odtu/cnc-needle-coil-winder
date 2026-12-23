@@ -57,21 +57,40 @@ directly. A G-code generator turns coil dimensions into Mach3 programs (Mach4 op
    if needed. Still never force-push or rewrite pushed history.
 7. Write everything directly into this repository.
 
-## The machine (photos from the owner, 2026-11-26)
+## The machine (owner's photos, 2026-11-26 and 2026-12-23)
 
-- Desktop **gantry** CNC router: the table is fixed (aluminium T-slot table, **M8 T-nuts**; a
-  machine vise is available) and the gantry/head moves in X, Y and Z. So the nozzle head moves in
-  all three axes relative to the table and to anything standing beside the machine.
-- RoLab (Afsar hoca's lab) machine, controller **Mach3** (per the project 05 README).
-- Z axis: Probotsan Z module, stepper on top, inductive homing sensors. Its inventory label reads
-  "OTOMATIK MODUL 4 DONER EKSEN" (possibly a 4th rotary axis is available - not confirmed).
-- Spindle: air-cooled (fan on the top cap), finned body, held by a clamp on the Z carriage plate.
-- **Spindle mount: 77 mm diameter, 37 mm tall** (owner's measurement). The v5 model still uses
-  the 65 mm placeholder (`hous_d` in `NWA5-101`); with 77 mm the clamp ring OD grows to 97 and the
-  spindle axis offset `ax_x` must go from 60 to at least 67 so the pillar clears the housing.
-  Still unknown: which side of the spindle is free (the Z carriage plate is on one side, the
-  clamp ear and rear web must not hit it), where the 37 mm section sits relative to the collet,
-  the nose/collet nut diameter, the T-slot pitch, and the Z clearance between nose and table.
+Seen in the photos or measured by the owner:
+
+- RoLab (Afsar hoca's lab) desktop **gantry** router, controller **Mach3** (per the project 05
+  README). The table is fixed; the head moves in X, Y and Z relative to the table and to anything
+  standing beside the machine. Axes are drawn on the side plate: +Z up, +Y towards the rear, so
+  the open front of the spindle faces **-Y**.
+- Spindle: AREL high-frequency motor, 2.2 kW, 300 Hz, 18000 rpm, about 7.9 kg, air-cooled, bolted
+  by its flat back to the Z carriage plate (no clamp around the body).
+- **Clamp surface: the smooth cylinder under the square front flange, 77 mm diameter, 37 mm tall**
+  (measured). It is free at the front and on both sides. The flange above is wider, so a ring
+  can only go on from below and cannot be taller than 37 mm.
+- **Behind the cylinder** are the Z carriage plate, the Z screw's lower bearing block (black,
+  fixed) and the Z rails. The v5 ring has its clamp ear and screws on the side opposite the
+  nozzle, i.e. exactly there. The ear must move to a side (X), and the ring wall at the back
+  must fit the gap.
+- Terminal box and cable stick out at the front of the spindle, above the clamp surface. The wire
+  dropping to the tensioner has to pass in front of them.
+- Table: three T-slots running front to back (Y), M8 T-nuts, machine vise.
+- **Rotary axis: a motorised 3-jaw chuck unit stands beside the machine.** Not confirmed that it
+  works or is wired to Mach3. It could index a stator for the shelved radial mode.
+
+Estimated from photos, NOT for final dimensions: T-slot spacing about 100-115 mm (the 120 mm v5
+plate is too small to bolt to two slots); spindle shaft about 24 mm diameter, sticking out
+roughly 20-35 mm below the cylinder with the collet nut off.
+
+Still to measure: gap from the back of the cylinder to the nearest part behind it (at Z top and
+bottom), shaft length below the cylinder, terminal box front face to spindle axis, T-slot
+spacing and opening width, height of the cylinder's lower edge above the table at Z top and
+bottom (v5 needs about 100 mm while winding and 140 mm at safe Z, plate on the table).
+
+v5 is not adapted yet: `hous_d` is still 65 mm; with 77 mm the ring OD becomes 97 and `ax_x` must
+go from 60 to at least 67.
 
 ## Safety-critical knowledge
 
@@ -144,8 +163,9 @@ bore sleeve, OD clamp ring, head bracket. The Fusion MCP connector can drive Fus
 - Radial mode redesign. Preferred option: horizontal (radial) nozzle plus a manual index plate for
   the stator; alternative: wind coils on formers (axial mode) for open-slot/segmented stators.
 - Lock the radial mode in both generators until the redesign (needs owner approval).
-- Measure the spindle housing diameter (`hous_d`, placeholder 65 mm) and print a fit test of the
-  v5 nest and nozzle clamp.
+- Adapt v5 to the real machine (see "The machine"): 77 mm ring, ear moved to a side, `ax_x`
+  >= 67, plate bolted to the T-slots, wire path in front of the terminal box. Print a thin
+  test ring before the full head frame, plus a fit test of the nest and nozzle clamp.
 - Real core dimensions (tooth, base shoe, insulation) for the nest; measure the magnet hold on
   the real core material.
 - v3 only: make the mandrel, bore sleeve and OD clamp ring parametric.
